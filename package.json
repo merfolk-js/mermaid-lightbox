@@ -1,6 +1,6 @@
 {
   "name": "@merfolk-js/mermaid-lightbox",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "Framework-agnostic lightbox for Mermaid diagrams: an accessible <dialog> that enlarges a diagram without duplicating IDs.",
   "license": "MIT",
   "author": "Jason Worden",
@@ -62,7 +62,7 @@
     "verify:node": "pnpm format:check && pnpm lint && pnpm lint:mermaid && pnpm lint:unused && pnpm typecheck && pnpm test && pnpm build && pnpm test:size"
   },
   "peerDependencies": {
-    "mermaid": "^11.0.0 || ^12.0.0"
+    "mermaid": "^11.0.0 || ^12.0.0 || ^13.0.0"
   },
   "peerDependenciesMeta": {
     "mermaid": {
@@ -71,7 +71,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@mermaid-lint/cli": "^0.62.0",
+    "@mermaid-lint/cli": "^0.80.0",
     "@playwright/test": "^1.65.2",
     "@types/node": "^26.0.0",
     "eslint": "^10.14.0",
@@ -81,6 +81,7 @@
     "knip": "^6.55.0",
     "mermaid-11": "npm:mermaid@^11.17.2",
     "mermaid-12": "npm:mermaid@^12.4.1",
+    "mermaid-13": "npm:mermaid@^13.0.0",
     "prettier": "^3.9.10",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.72.1",

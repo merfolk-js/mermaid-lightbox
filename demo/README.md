@@ -8,7 +8,7 @@ Two pages that show the library working. Both are hosted at
 | [index.html](index.html) | [mermaid-lightbox.merfolkjs.com](https://mermaid-lightbox.merfolkjs.com/)                  | Four diagrams on a static page, with the default `placement: 'wrap'`                                                      |
 | [vue.html](vue.html)     | [mermaid-lightbox.merfolkjs.com/vue.html](https://mermaid-lightbox.merfolkjs.com/vue.html) | A Vue app that re-renders its diagrams in several ways, with `placement: 'inside'`; each keeps one working Enlarge button |
 
-Both use Mermaid 12. Add `?mermaid=11` to the address to use Mermaid 11 instead.
+Both use Mermaid 12. Add `?mermaid=11` or `?mermaid=13` to the address to use Mermaid 11 or 13 instead.
 
 ## Run them locally
 
@@ -18,7 +18,7 @@ Both use Mermaid 12. Add `?mermaid=11` to the address to use Mermaid 11 instead.
 
 The `pages` workflow (`.github/workflows/pages.yml`) runs on every push to `main`. It runs
 `pnpm demo:build`, which builds the library and copies the pages to the root of `_site/`,
-along with the only files they load: `dist/`, and the browser builds of Mermaid 11 and 12 and
+along with the only files they load: `dist/`, and the browser builds of Mermaid 11, 12 and 13 and
 Vue from `node_modules/`. The pages are copied unchanged; their `../dist/` and
 `../node_modules/` paths resolve from the site root. GitHub Pages then serves `_site/`.
 

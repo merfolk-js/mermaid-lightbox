@@ -14,6 +14,7 @@ updates:
           - mermaid
           - mermaid-11
           - mermaid-12
+          - mermaid-13
           - '@mermaid-lint/*'
       # Dependabot doesn't update the Playwright container image in ci.yml. When this group bumps
       # @playwright/test, bump the image tag in the same PR; test/ci.test.ts fails until they match.

@@ -280,11 +280,23 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
     setAttribute(toggle, 'aria-expanded', String(!panel!.hidden));
   };
 
+  // Mermaid 13 gives the drawing's own <svg> the class `mermaid`, so a selector such as the
+  // default `.mermaid` matches it too. Nothing inside an <svg> is a diagram to enhance.
+  const inSvg = (element: Element) => !!element.closest('svg');
+  const closestDiagram = (target: Element): Element | null => {
+    let diagram = target.closest?.(selector) ?? null;
+    while (diagram && inSvg(diagram)) {
+      diagram = diagram.closest('svg')!.parentElement?.closest(selector) ?? null;
+    }
+    return diagram;
+  };
+
   const scan = () => {
     cancelPending();
     const live = new Set<Element | undefined>();
     for (const diagram of root.querySelectorAll(selector)) {
       if (lightbox.element.contains(diagram) || diagram.classList.contains(SOURCE_CLASS)) continue;
+      if (inSvg(diagram)) continue;
       capture(diagram);
       live.add(panels.get(diagram));
       const svg = renderedSvg(diagram);
@@ -352,7 +364,7 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
       const figure = button.parentElement;
       diagram = figure?.matches(selector) ? figure : (figure?.querySelector(selector) ?? null);
     } else if (openOnDiagramClick && !target.closest('a')) {
-      diagram = target.closest(selector);
+      diagram = closestDiagram(target);
     }
     if (!diagram || !root.contains(diagram) || lightbox.element.contains(diagram)) return;
     if (!button?.classList.contains(TOGGLE_CLASS)) return open(diagram);
@@ -412,7 +424,7 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
         // asked to draw, so a diagram added and drawn at once only shows its
         // source as the text that was taken out of it.
         for (const { target, addedNodes, removedNodes } of records) {
-          const diagram = (target as Element).closest?.(selector);
+          const diagram = closestDiagram(target as Element);
           const removed = [...removedNodes];
           if (diagram === target && removed.every((node) => node.nodeType === Node.TEXT_NODE)) {
             const code = dedent(removed.map((node) => node.nodeValue).join(''));
@@ -421,8 +433,11 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
           if (diagram) capture(diagram);
           for (const node of addedNodes) {
             if (node.nodeType !== Node.ELEMENT_NODE) continue;
+            if (inSvg(node as Element)) continue;
             if ((node as Element).matches(selector)) capture(node as Element);
-            (node as Element).querySelectorAll(selector).forEach(capture);
+            for (const found of (node as Element).querySelectorAll(selector)) {
+              if (!inSvg(found)) capture(found);
+            }
           }
         }
         if (pending === null && records.some(needsScan)) {

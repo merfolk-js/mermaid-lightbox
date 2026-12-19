@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.9.1
+
+- Mermaid 13 is supported: the `mermaid` peer range is now `^11.0.0 || ^12.0.0 || ^13.0.0`, and every browser test also runs against Mermaid 13.
+- With Mermaid 13 and a selector that matches the class `mermaid` alone, such as the default `.mermaid`, clicking a diagram did not open it. Mermaid 13 gives the drawing's own `<svg>` that class, so the click was taken for one on a diagram that had not been drawn. Nothing inside an `<svg>` is treated as a diagram now. The Enlarge button was not affected, nor was a selector such as `pre.mermaid`.
+- The demo pages take `?mermaid=13`.
 - The demo pages moved to <https://mermaid-lightbox.merfolkjs.com/>. The old address redirects there.
 - The demo pages have a share card for link previews, the merfolk-js favicon, clearer titles, and a `robots.txt` and sitemap.
 

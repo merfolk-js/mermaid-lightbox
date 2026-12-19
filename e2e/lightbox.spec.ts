@@ -118,7 +118,8 @@ test.describe('the enlarged copy', () => {
           nodeFill: node.fill,
           nodeStroke: node.stroke,
           edgeStroke: edgeStyle.stroke,
-          hasArrowhead: edgeStyle.markerEnd !== 'none',
+          // Mermaid 13 draws an arrowhead as its own `path.marker`, not as a `marker-end`.
+          hasArrowhead: edgeStyle.markerEnd !== 'none' || !!root.querySelector('path.marker'),
           font: getComputedStyle(root).fontFamily,
         };
       };

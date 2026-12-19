@@ -273,9 +273,9 @@ Two Mermaid settings that make enlarged flowcharts read better, as suggestions:
 
 ## Mermaid versions
 
-Supports Mermaid 11 and 12. Every browser test runs against the latest release of each, in Chromium, Firefox and WebKit, with one diagram of each of 26 types. The library never imports Mermaid, so it works with the copy your page already loads; `mermaid` is an optional peer dependency (`^11 || ^12`) so a package manager warns about a version outside that range.
+Supports Mermaid 11, 12 and 13. Every browser test runs against the latest release of each, in Chromium, Firefox and WebKit, with one diagram of each of 26 types. The library never imports Mermaid, so it works with the copy your page already loads; `mermaid` is an optional peer dependency (`^11 || ^12 || ^13`) so a package manager warns about a version outside that range.
 
-Both versions build their internal IDs from the SVG's ID, and the library renames that in one pass. IDs that don't contain the SVG's ID, as in older versions, are renamed one by one with their references, so the copy stays correct either way.
+All three build their internal IDs from the SVG's ID, and the library renames that in one pass. IDs that don't contain the SVG's ID, as in older versions, are renamed one by one with their references, so the copy stays correct either way.
 
 ## Develop
 
@@ -286,7 +286,7 @@ Needs Node 26 and pnpm.
 | `pnpm test`         | Unit tests in happy-dom                                                                                            |
 | `pnpm build`        | Builds `dist/`: ES module, script-tag bundle, types and CSS                                                        |
 | `pnpm test:size`    | Checks the built files against their size budgets                                                                  |
-| `pnpm test:e2e`     | Browser tests against the built files in Chromium, Firefox and WebKit, each with Mermaid 11 and 12                 |
+| `pnpm test:e2e`     | Browser tests against the built files in Chromium, Firefox and WebKit, each with Mermaid 11, 12 and 13             |
 | `pnpm bench`        | Timings in Chromium, written to `bench/results.md`                                                                 |
 | `pnpm demo`         | Serves the demo pages locally ([hosted copy](https://mermaid-lightbox.merfolkjs.com/), see [demo/](demo/))         |
 | `pnpm lint:mermaid` | Checks the Mermaid diagrams in the Markdown files with [mermaid-lint](https://github.com/jasonworden/mermaid-lint) |

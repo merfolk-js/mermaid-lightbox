@@ -8,8 +8,8 @@ CI runs, and follow the patterns in the file you're editing.
 `mermaid-lightbox` gives every rendered Mermaid diagram an Enlarge button that
 opens it in an accessible `<dialog>`, with the copy's IDs renamed so they don't
 clash with the original. It is one dependency-free package: the source is in
-`src/`, unit tests (happy-dom) in `test/`, browser tests (Playwright, Mermaid 11
-and 12, Chromium, Firefox and WebKit) in `e2e/`, and benchmarks in `bench/`.
+`src/`, unit tests (happy-dom) in `test/`, browser tests (Playwright, Mermaid 11,
+12 and 13, Chromium, Firefox and WebKit) in `e2e/`, and benchmarks in `bench/`.
 
 ## Checks
 
