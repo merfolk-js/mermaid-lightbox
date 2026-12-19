@@ -31,17 +31,19 @@ const COPIES = [
     'node_modules/vue/dist/vue.esm-browser.prod.js',
     'node_modules/vue/dist/vue.esm-browser.prod.js',
   ],
-  ...['mermaid-11', 'mermaid-12'].flatMap((name) => [
+  // Mermaid 13 keeps its chunks in dist/chunks itself.
+  ...[
+    ['mermaid-11', 'dist/chunks/mermaid.esm.min'],
+    ['mermaid-12', 'dist/chunks/mermaid.esm.min'],
+    ['mermaid-13', 'dist/chunks'],
+  ].flatMap(([name, chunks]) => [
     // The demo reads the version shown on the page from package.json.
     [`node_modules/${name}/package.json`, `node_modules/${name}/package.json`],
     [
       `node_modules/${name}/dist/mermaid.esm.min.mjs`,
       `node_modules/${name}/dist/mermaid.esm.min.mjs`,
     ],
-    [
-      `node_modules/${name}/dist/chunks/mermaid.esm.min`,
-      `node_modules/${name}/dist/chunks/mermaid.esm.min`,
-    ],
+    [`node_modules/${name}/${chunks}`, `node_modules/${name}/${chunks}`],
   ]),
 ];
 

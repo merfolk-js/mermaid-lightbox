@@ -1,7 +1,7 @@
 import { type Page, test as base, expect } from '@playwright/test';
 
 /** The Mermaid majors the library supports. Each has a `mermaid-<major>` dev dependency. */
-export const MERMAID_MAJORS = [11, 12] as const;
+export const MERMAID_MAJORS = [11, 12, 13] as const;
 export type MermaidMajor = (typeof MERMAID_MAJORS)[number];
 
 /** `test` with the Mermaid major to load, which each project in playwright.config.ts sets. */

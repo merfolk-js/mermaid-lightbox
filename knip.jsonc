@@ -8,6 +8,7 @@
     // browser (`/node_modules/mermaid-11/dist/mermaid.min.js`, `vue.esm-browser.prod.js`), which
     // knip can't see.
     "mermaid-11",
+    "mermaid-13",
     "vue",
   ],
   // Not on npm: Homebrew locally (Brewfile), pinned in CI.
