@@ -296,6 +296,12 @@ The browser tests and benchmarks need Playwright's browsers once: `pnpm exec pla
 
 `pnpm verify` also needs typos, actionlint and zizmor, which `brew bundle` installs. See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. [AGENTS.md](AGENTS.md) has the project's conventions, including when a pull request bumps the version, and [RELEASING.md](RELEASING.md) how a release is published. Report security problems privately, as [SECURITY.md](SECURITY.md) describes.
 
+## Maintainer
+
+mermaid-lightbox is part of [merfolk-js](https://github.com/merfolk-js) and is created and maintained by [Jason Worden](https://github.com/jasonworden). Contributions are welcome; [CONTRIBUTING.md](CONTRIBUTING.md) explains how.
+
+If it saves you time, you can [support the work on Ko-fi](https://ko-fi.com/jasonworden).
+
 ## Licence
 
 MIT
