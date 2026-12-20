@@ -19,8 +19,8 @@ importers:
         specifier: ^10.0.1
         version: 10.0.1(eslint@10.16.0(jiti@2.7.0))
       '@mermaid-lint/cli':
-        specifier: ^0.84.0
-        version: 0.84.0
+        specifier: ^0.84.1
+        version: 0.84.1
       '@playwright/test':
         specifier: ^1.65.2
         version: 1.65.2
@@ -498,13 +498,13 @@ packages:
     peerDependencies:
       '@mermaid-js/core': 13.0.0
 
-  '@mermaid-lint/cli@0.84.0':
-    resolution: {integrity: sha512-RLePPr3HfH46oGmNDeOG4+R0eMXNU5Q/PMv8BVHle/UcGjBpnNG5Gf2UhG+3GagCKs7ofgpkSU58QvC1u7oubQ==}
+  '@mermaid-lint/cli@0.84.1':
+    resolution: {integrity: sha512-5aJpuhPQjJX7Xl/lqh/fDgUmasCQPPDMBY3S5nvTDKs5pmMTXLiNV5APxd3u8BsUIWFP7WL3tJxCQI0/Qa4BCw==}
     engines: {node: '>=22.12.0'}
     hasBin: true
 
-  '@mermaid-lint/core@0.84.0':
-    resolution: {integrity: sha512-FTfvlXJaqJBEPjI/c/SlKxV01Au7iDwyi/D/KX8/ppaPYHsIkYADKgKs3uSVbMGwEkd10upAjnlQWN9+tSh51A==}
+  '@mermaid-lint/core@0.84.1':
+    resolution: {integrity: sha512-yGpz1ATPti/CZXEabf1I59dyYaW3ZGwBcwrWRDNCgi6BlpmBCc29BRkX0WPRlSYQzpSLRQUWTR4WXBHw5JuQvA==}
     engines: {node: '>=22.12.0'}
 
   '@napi-rs/wasm-runtime@1.2.7':
@@ -2551,13 +2551,13 @@ snapshots:
     dependencies:
       '@mermaid-js/core': 13.0.0
 
-  '@mermaid-lint/cli@0.84.0':
+  '@mermaid-lint/cli@0.84.1':
     dependencies:
-      '@mermaid-lint/core': 0.84.0
+      '@mermaid-lint/core': 0.84.1
       chalk: 5.6.2
       fast-glob: 3.3.3
 
-  '@mermaid-lint/core@0.84.0':
+  '@mermaid-lint/core@0.84.1':
     dependencies:
       lilconfig: 3.1.5
       mermaid: 13.0.0

@@ -71,7 +71,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@mermaid-lint/cli": "^0.84.0",
+    "@mermaid-lint/cli": "^0.84.1",
     "@playwright/test": "^1.65.2",
     "@types/node": "^26.0.0",
     "eslint": "^10.14.0",
