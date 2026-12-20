@@ -2,6 +2,11 @@ name: release
 
 # Publishes to npm when a commit on main changes the version in package.json,
 # then creates the matching tag and GitHub Release. See RELEASING.md.
+#
+# Three jobs, so the one that can mint an npm credential runs no project code:
+#   build           installs, checks and packs the package (read-only token)
+#   publish         publishes that tarball (OIDC; no checkout, no install)
+#   github-release  creates the tag and the GitHub Release (no OIDC)
 
 on:
   push:
@@ -10,32 +15,40 @@ on:
       - 'package.json'
   workflow_dispatch:
 
-permissions:
-  contents: write # push the release tag, create the GitHub Release
-  id-token: write # mint the OIDC token npm trusted publishing exchanges
+# Each job asks for what it needs.
+permissions: {}
 
 concurrency:
   group: npm-release
   cancel-in-progress: false
 
 jobs:
-  release:
+  build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.release-state.outputs.version }}
+      tag: ${{ steps.release-state.outputs.tag }}
+      tag_exists: ${{ steps.release-state.outputs.tag_exists }}
+      release_exists: ${{ steps.release-state.outputs.release_exists }}
+      published: ${{ steps.release-state.outputs.published }}
+      node_version: ${{ steps.release-state.outputs.node_version }}
+      tarball: ${{ steps.pack.outputs.tarball }}
     env:
       NPM_REGISTRY: https://registry.npmjs.org
     steps:
-      # Keeps its credentials (no `persist-credentials: false`): the tag step
-      # below pushes with them.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked]
+      # Full history so the release-state step can see the tags.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       # pnpm version comes from the "packageManager" field in package.json.
       # Set up inline rather than with .github/actions/setup, which always
-      # caches and installs; this job needs neither every time (see below) and
-      # needs `registry-url`.
+      # caches and installs; this job needs neither every time (see below).
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           run_install: false
@@ -44,10 +57,11 @@ jobs:
       # version (a dependency update, say) still triggers this workflow; the
       # version is already published, so the install is skipped, the pnpm
       # store is never created, and setup-node's cache save would fail the job.
+      # A release build shouldn't restore a cache other runs wrote, either.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
-          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
 
       - name: Inspect release state
         id: release-state
@@ -57,8 +71,13 @@ jobs:
           name="$(node -p "require('./package.json').name")"
           version="$(node -p "require('./package.json').version")"
           tag="v${version}"
-          echo "version=${version}" >> "${GITHUB_OUTPUT}"
-          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
+          # The publish job has no checkout, so it can't read .nvmrc; it uses
+          # the exact Node this job resolved from it.
+          {
+            echo "version=${version}"
+            echo "tag=${tag}"
+            echo "node_version=$(node -p 'process.versions.node')"
+          } >> "${GITHUB_OUTPUT}"
 
           if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
             echo "tag_exists=true" >> "${GITHUB_OUTPUT}"
@@ -78,12 +97,74 @@ jobs:
             echo "published=false" >> "${GITHUB_OUTPUT}"
           fi
 
-      # Trusted publishing is implemented by the npm CLI, which `pnpm publish`
-      # shells out to. An older npm skips the OIDC exchange without a word and
-      # the publish then fails as an unexplained auth error, so fail here with
-      # the real reason instead.
-      - name: Check npm supports trusted publishing
+      - name: Install dependencies
         if: steps.release-state.outputs.published != 'true'
+        run: pnpm install --frozen-lockfile
+
+      # The checks that need only Node: format, lint, Mermaid lint, knip,
+      # types, unit tests, build, size budget. typos, actionlint and zizmor
+      # aren't installed here; CI ran them on the PR.
+      - name: Check (pnpm verify:node)
+        if: steps.release-state.outputs.published != 'true'
+        run: pnpm verify:node
+
+      # `pnpm pack` builds the same tarball `pnpm publish` would: it applies
+      # `publishConfig` (which points `exports` at dist/) and replaces any
+      # `workspace:` or `catalog:` ranges. `npm publish` doesn't do either,
+      # which is why the publish job gets a tarball and not a directory.
+      - name: Pack
+        id: pack
+        if: steps.release-state.outputs.published != 'true'
+        run: |
+          out="${RUNNER_TEMP}/package"
+          mkdir -p "${out}"
+          pnpm pack --pack-destination "${out}"
+          shopt -s nullglob
+          tarballs=("${out}"/*.tgz)
+          if [[ "${#tarballs[@]}" -ne 1 ]]; then
+            echo "Expected one tarball in ${out}, found ${#tarballs[@]}." >&2
+            exit 1
+          fi
+          echo "tarball=$(basename "${tarballs[0]}")" >> "${GITHUB_OUTPUT}"
+
+      - name: Inspect the tarball
+        if: steps.release-state.outputs.published != 'true'
+        env:
+          TARBALL: ${{ runner.temp }}/package/${{ steps.pack.outputs.tarball }}
+          VERSION: ${{ steps.release-state.outputs.version }}
+        run: node scripts/check-package.mjs "${TARBALL}" "${VERSION}"
+
+      - name: Upload the tarball
+        if: steps.release-state.outputs.published != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}/package/${{ steps.pack.outputs.tarball }}
+          if-no-files-found: error
+          retention-days: 1
+
+  # The only job that can mint an npm credential. It checks nothing out,
+  # installs nothing and restores no cache: it gets Node and the tarball, and
+  # publishes that with lifecycle scripts off.
+  publish:
+    needs: build
+    if: needs.build.outputs.published != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # mint the OIDC token npm trusted publishing exchanges
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ needs.build.outputs.node_version }}
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+
+      # Trusted publishing is implemented by the npm CLI. An older npm skips
+      # the OIDC exchange without a word and the publish then fails as an
+      # unexplained auth error, so fail here with the real reason instead.
+      - name: Check npm supports trusted publishing
         run: |
           required="11.5.1"
           actual="$(npm --version)"
@@ -93,41 +174,69 @@ jobs:
           fi
           echo "npm ${actual} supports trusted publishing (>= ${required})."
 
-      - name: Install dependencies
-        if: steps.release-state.outputs.published != 'true'
-        run: pnpm install --frozen-lockfile
+      - name: Download the tarball
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}/package
 
-      # No token: this authenticates by npm trusted publishing. The
-      # `prepublishOnly` script runs `pnpm verify:node` (format, lint, Mermaid
-      # lint, knip, types, unit tests, build, size budget) first: the checks
-      # that need only Node, as typos, actionlint and zizmor aren't installed
-      # here. pnpm then packs the package, applying
-      # `publishConfig`, and hands the tarball to `npm publish`, which trades
-      # this job's GitHub OIDC token for a short-lived publish credential and
-      # attaches provenance. That only works while the package has a trusted
-      # publisher on npmjs.com naming this repository and `release.yml`, with
-      # direct `npm publish` allowed. A failed exchange is silent: npm carries
-      # on unauthenticated and the publish fails with a plain auth error (E404
-      # or ENEEDAUTH).
+      # No token: `npm publish` trades this job's GitHub OIDC token for a
+      # short-lived publish credential and attaches provenance. That only
+      # works while the package has a trusted publisher on npmjs.com naming
+      # this repository and `release.yml`, with `npm publish` allowed. A failed
+      # exchange is silent: npm carries on unauthenticated and the publish
+      # fails with a plain auth error (E404 or ENEEDAUTH).
+      #
+      # Verbose logging shows the exchange (the `npm verbose oidc` lines),
+      # including why it failed. It logs URLs and npm's messages, not tokens.
       - name: Publish to npm
-        if: steps.release-state.outputs.published != 'true'
-        run: pnpm publish --access public --no-git-checks
-
-      - name: Create and push release tag
-        if: steps.release-state.outputs.tag_exists != 'true'
+        id: publish
         env:
-          TAG: ${{ steps.release-state.outputs.tag }}
+          TARBALL: ${{ runner.temp }}/package/${{ needs.build.outputs.tarball }}
+          NPM_CONFIG_LOGLEVEL: verbose
+        run: npm publish "${TARBALL}" --access public --ignore-scripts
+
+      - name: Explain a failed publish
+        if: failure() && steps.publish.outcome == 'failure'
+        run: |
+          echo "::error title=npm publish failed::An E404 or ENEEDAUTH usually means the trusted publisher on npmjs.com is Expired or doesn't match this workflow. The 'npm verbose oidc' lines in the publish step give the exchange error. See RELEASING.md."
+
+  # Runs after a publish, and also when the version was already on npm (the
+  # publish job skipped), so a rerun adds a missing tag or GitHub Release.
+  github-release:
+    needs: [build, publish]
+    if: >-
+      ${{ !cancelled() && needs.build.result == 'success'
+      && (needs.publish.result == 'success' || needs.publish.result == 'skipped')
+      && (needs.build.outputs.tag_exists != 'true' || needs.build.outputs.release_exists != 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # push the release tag, create the GitHub Release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The checkout keeps no credentials; the push borrows the token through
+      # gh's credential helper for this one command.
+      - name: Create and push release tag
+        if: needs.build.outputs.tag_exists != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.build.outputs.tag }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a "${TAG}" -m "Release ${TAG}"
-          git push origin "${TAG}"
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
+            push origin "refs/tags/${TAG}"
 
       - name: Create GitHub Release
-        if: steps.release-state.outputs.release_exists != 'true'
+        if: needs.build.outputs.release_exists != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.release-state.outputs.tag }}
+          TAG: ${{ needs.build.outputs.tag }}
         run: |
           gh release create "${TAG}" \
             --title "${TAG}" \

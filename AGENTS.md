@@ -36,8 +36,8 @@ clash with the original. It is one dependency-free package: the source is in
 - **CI:** actions are pinned to commit SHAs with a version comment; Dependabot
   updates them. Jobs get Node from `.nvmrc` and install through
   `.github/actions/setup` (`release.yml` sets up inline). Checkouts set
-  `persist-credentials: false`, except `release.yml`'s, which pushes the tag.
-  Keep the Playwright image tag in `ci.yml` at the `@playwright/test` version.
+  `persist-credentials: false`, `release.yml`'s included. Keep the Playwright
+  image tag in `ci.yml` at the `@playwright/test` version.
 - **Versioning: a PR that changes what ships bumps the version itself.** That's
   `src/`, `src/style.css`, and the `exports`, `files` or dependency ranges in
   `package.json`. In the same PR:
@@ -66,8 +66,10 @@ clash with the original. It is one dependency-free package: the source is in
   a fix needed well before the rest); then merge bottom-up and let each
   release publish before merging the next.
 - **Releases authenticate by npm trusted publishing (OIDC); there is no
-  `NPM_TOKEN`.** Don't rename `release.yml`, move its publish step or remove
-  `id-token: write`, and never fix a failed release by adding a token. See
+  `NPM_TOKEN`.** Don't rename `release.yml` or move its publish step to
+  another workflow, and never fix a failed release by adding a token. Only its
+  `publish` job has `id-token: write`; keep that job free of checkouts,
+  installs, caches and build steps, which belong in `build`. See
   [RELEASING.md](RELEASING.md).
 - **Keep the library dependency-free** and inside its size budgets.
 - **The demo pages are the project's website.** `demo/` is published to

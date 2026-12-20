@@ -12,16 +12,21 @@ A PR that changes what ships carries its own version bump, so merging it is the 
 
 To release changes that are already on `main` under "Unreleased", open a PR with only those three steps.
 
-The workflow runs when `package.json` changes on `main`. If that version is not on npm yet, it runs `pnpm verify:node` (every check in `pnpm verify` except typos, actionlint and zizmor, which aren't installed there), publishes, then creates the `vX.Y.Z` tag and a GitHub Release with generated notes.
+The workflow runs when `package.json` changes on `main`. It has three jobs:
+
+1. **`build`** reads the version and checks whether it is already on npm, tagged and released. If it isn't on npm yet, it installs, runs `pnpm verify:node` (every check in `pnpm verify` except typos, actionlint and zizmor, which aren't installed there), packs the package with `pnpm pack`, checks the tarball (`scripts/check-package.mjs`) and uploads it. Its token can only read.
+2. **`publish`** runs only if the version isn't on npm. It downloads the tarball and runs `npm publish` on it with scripts off. It is the only job that can mint an npm credential, so it checks out nothing, installs nothing and restores no cache.
+3. **`github-release`** creates the `vX.Y.Z` tag and a GitHub Release with generated notes, if they're missing. It runs after a publish, and also when the version was already on npm.
+
+The split is the point. Any dev dependency or install script that ran next to `id-token: write` could mint a publish credential of its own. Now that code runs in `build`, which has no `id-token`.
 
 ```mermaid
 flowchart TD
-  merge["PR with a version bump merges to main"] --> run["release.yml runs"]
-  run --> onNpm{"Is this version on npm?"}
-  onNpm -->|No| verify["pnpm verify:node"]
-  verify --> publish["Publish with trusted publishing (OIDC) and provenance"]
-  publish --> tag["Create the vX.Y.Z tag and GitHub Release"]
-  onNpm -->|Yes| tag
+  merge["PR with a version bump merges to main"] --> build["build: is this version on npm?"]
+  build -->|No| pack["build: install, pnpm verify:node, pnpm pack, upload the tarball"]
+  pack --> publish["publish: npm publish the tarball with trusted publishing (OIDC) and provenance"]
+  publish --> tag["github-release: create the vX.Y.Z tag and GitHub Release"]
+  build -->|Yes| tag
 ```
 
 Check the result:
@@ -31,6 +36,8 @@ npm view @merfolk-js/mermaid-lightbox version --registry=https://registry.npmjs.
 ```
 
 If the publish succeeded but the tag or GitHub Release failed, rerun `release.yml` from the Actions tab. It sees the version on npm, skips the publish and adds what is missing.
+
+If the publish failed, fix the cause and rerun the failed jobs. The tarball is kept for one day; after that, rerun all jobs so `build` packs it again.
 
 ## How the workflow authenticates
 
@@ -53,11 +60,11 @@ Three things have to hold, and npm checks none of them until a publish is attemp
    ```
 
 2. **`package.json` has a `repository.url` naming this repository.** npm compares it with the repository in the OIDC token.
-3. **The workflow keeps `id-token: write`, its filename and a GitHub-hosted runner.** A trusted publisher cannot be edited, only deleted and recreated, so don't rename `release.yml` or move the publish step to another workflow.
+3. **The `publish` job keeps `id-token: write`, the workflow keeps its filename, and it runs on a GitHub-hosted runner.** A trusted publisher cannot be edited, only deleted and recreated, so don't rename `release.yml` or move the publish step to another workflow.
 
-A new trusted publisher expires after 2 days unless a publish uses it.
+**A new trusted publisher expires after 2 days unless a publish uses it.** npm then marks it Expired, and it can't be renewed. Delete it and add it again, then publish within 2 days.
 
-When authentication fails, npm does not say so. The publish goes out unauthenticated and ends in `E404 … could not be found or you do not have permission to access it` or `ENEEDAUTH`. Check the three points above.
+When authentication fails, npm does not say so. The publish goes out unauthenticated and ends in `E404 … could not be found or you do not have permission to access it` or `ENEEDAUTH`. Check the three points above and whether the publisher is Expired. The publish step logs at verbose level, so its `npm verbose oidc` lines give the reason the exchange failed. They show URLs and npm's messages, not tokens.
 
 ## The first release
 
@@ -71,6 +78,20 @@ npm login
 pnpm install --frozen-lockfile && pnpm publish --access public
 ```
 
-`pnpm publish` runs `pnpm verify:node` first (the `prepublishOnly` script) and asks for 2FA. Use `pnpm publish`, not `npm publish`: only pnpm applies `publishConfig.exports`, which points the package at `dist/`.
+`pnpm publish` runs `pnpm verify:node` first (the `prepublishOnly` script) and asks for 2FA. Use `pnpm publish`, not `npm publish` on the folder: only pnpm applies `publishConfig.exports`, which points the package at `dist/`. To approve the 2FA later instead, stage the packed tarball and approve it:
 
-Then add the trusted publisher (step 1 above) and run `release.yml` from the Actions tab. It finds the version on npm and only creates the tag and GitHub Release. Every later release goes through the workflow.
+```bash
+pnpm install --frozen-lockfile && pnpm verify:node && pnpm pack
+```
+
+```bash
+npm stage publish ./merfolk-js-mermaid-lightbox-X.Y.Z.tgz --access public
+```
+
+```bash
+npm stage list @merfolk-js/mermaid-lightbox && npm stage approve <stage-id>
+```
+
+Then run `release.yml` from the Actions tab. It finds the version on npm and only creates the tag and GitHub Release.
+
+Don't add the trusted publisher yet. Add it when the PR with the next version bump is about to merge, so that release uses it within 2 days. A publisher added right after the first release sits unused and expires. Every later release goes through the workflow.
