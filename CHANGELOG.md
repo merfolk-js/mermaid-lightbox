@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The README names the maintainer and how to support the work, and the package lists its author’s GitHub profile and `funding` links to GitHub Sponsors and Ko-fi.
+
 ## 0.9.1
 
 - Mermaid 13 is supported: the `mermaid` peer range is now `^11.0.0 || ^12.0.0 || ^13.0.0`, and every browser test also runs against Mermaid 13.
