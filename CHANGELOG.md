@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- The README names the maintainer and how to support the work, and the package lists its author’s GitHub profile and a `funding` link to Ko-fi.
+- The README names the maintainer and how to support the work, and the package lists its author’s GitHub profile and `funding` links to GitHub Sponsors and Ko-fi.
 
 ## 0.9.1
 

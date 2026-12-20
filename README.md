@@ -300,7 +300,7 @@ The browser tests and benchmarks need Playwright's browsers once: `pnpm exec pla
 
 mermaid-lightbox is part of [merfolk-js](https://github.com/merfolk-js) and is created and maintained by [Jason Worden](https://github.com/jasonworden). Contributions are welcome; [CONTRIBUTING.md](CONTRIBUTING.md) explains how.
 
-If it saves you time, you can [support the work on Ko-fi](https://ko-fi.com/jasonworden).
+If it saves you time, you can sponsor the work on [GitHub Sponsors](https://github.com/sponsors/jasonworden) or [Ko-fi](https://ko-fi.com/jasonworden).
 
 ## Licence
 
