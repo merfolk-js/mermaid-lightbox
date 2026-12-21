@@ -68,8 +68,10 @@ clash with the original. It is one dependency-free package: the source is in
 - **Releases authenticate by npm trusted publishing (OIDC); there is no
   `NPM_TOKEN`.** Don't rename `release.yml` or move its publish step to
   another workflow, and never fix a failed release by adding a token. Only its
-  `publish` job has `id-token: write`; keep that job free of checkouts,
-  installs, caches and build steps, which belong in `build`. See
+  `publish` job has `id-token: write`, and it runs in the `npm` environment,
+  which only `main` can deploy to and the trusted publisher names; keep that
+  job free of checkouts, installs, caches and build steps, which belong in
+  `build`. See
   [RELEASING.md](RELEASING.md).
 - **Keep the library dependency-free** and inside its size budgets.
 - **The demo pages are the project's website.** `demo/` is published to

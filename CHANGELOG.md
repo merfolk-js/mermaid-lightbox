@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Releases publish from a GitHub environment that only `main` can deploy to, and pnpm waits 3 days before resolving a newly published dependency version.
 - The README names the maintainer and how to support the work, and the package lists its author’s GitHub profile and `funding` links to GitHub Sponsors and Ko-fi.
 
 ## 0.9.1

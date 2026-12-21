@@ -50,13 +50,13 @@ Three things have to hold, and npm checks none of them until a publish is attemp
    | Organization or user | `merfolk-js`            |
    | Repository           | `mermaid-lightbox`      |
    | Workflow filename    | `release.yml`           |
-   | Environment name     | _(leave empty)_         |
+   | Environment name     | `npm`                   |
    | Allowed actions      | allow **`npm publish`** |
 
-   Every field is case-sensitive, and the filename is the bare name, not a path. With npm 11.15 or newer the same can be done from a terminal (it asks for 2FA):
+   Every field is case-sensitive, and the filename is the bare name, not a path. The environment is what limits publishing to `main`: `npm` is a GitHub environment (_Settings → Environments_) that only `main` can deploy to, and the `publish` job runs in it. Without it, a copy of the workflow pushed to any branch could publish. A trusted publisher can't be edited, so to change one, add the new one, publish through it, then delete the old one. With npm 11.15 or newer the same can be done from a terminal (it asks for 2FA):
 
    ```bash
-   npm trust github @merfolk-js/mermaid-lightbox --file release.yml --repo merfolk-js/mermaid-lightbox --allow-publish
+   npm trust github @merfolk-js/mermaid-lightbox --file release.yml --repo merfolk-js/mermaid-lightbox --env npm --allow-publish
    ```
 
 2. **`package.json` has a `repository.url` naming this repository.** npm compares it with the repository in the OIDC token.
