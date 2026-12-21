@@ -1,6 +1,6 @@
 name: pages
 
-# Publishes the demo pages to GitHub Pages, at https://mermaid-lightbox.merfolkjs.com/,
+# Publishes the demo pages to GitHub Pages, at https://merfolk-mermaid-lightbox.jasonworden.com/,
 # whenever main changes. `pnpm demo:build` builds the library and copies the pages and the files
 # they load into _site/. The custom domain is set in the repository's Pages settings.
 

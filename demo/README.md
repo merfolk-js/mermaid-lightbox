@@ -1,12 +1,12 @@
 # Demo
 
 Two pages that show the library working. Both are hosted at
-<https://mermaid-lightbox.merfolkjs.com/>.
+<https://merfolk-mermaid-lightbox.jasonworden.com/>.
 
-| Page                     | Hosted                                                                                     | What it shows                                                                                                             |
-| ------------------------ | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
-| [index.html](index.html) | [mermaid-lightbox.merfolkjs.com](https://mermaid-lightbox.merfolkjs.com/)                  | Four diagrams on a static page, with the default `placement: 'wrap'`                                                      |
-| [vue.html](vue.html)     | [mermaid-lightbox.merfolkjs.com/vue.html](https://mermaid-lightbox.merfolkjs.com/vue.html) | A Vue app that re-renders its diagrams in several ways, with `placement: 'inside'`; each keeps one working Enlarge button |
+| Page                     | Hosted                                                                                                         | What it shows                                                                                                             |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| [index.html](index.html) | [merfolk-mermaid-lightbox.jasonworden.com](https://merfolk-mermaid-lightbox.jasonworden.com/)                  | Four diagrams on a static page, with the default `placement: 'wrap'`                                                      |
+| [vue.html](vue.html)     | [merfolk-mermaid-lightbox.jasonworden.com/vue.html](https://merfolk-mermaid-lightbox.jasonworden.com/vue.html) | A Vue app that re-renders its diagrams in several ways, with `placement: 'inside'`; each keeps one working Enlarge button |
 
 Both use Mermaid 12. Add `?mermaid=11` or `?mermaid=13` to the address to use Mermaid 11 or 13 instead.
 

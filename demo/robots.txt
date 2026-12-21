@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://mermaid-lightbox.merfolkjs.com/sitemap.xml
+Sitemap: https://merfolk-mermaid-lightbox.jasonworden.com/sitemap.xml

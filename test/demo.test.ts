@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const SITE = 'https://mermaid-lightbox.merfolkjs.com';
+const SITE = 'https://merfolk-mermaid-lightbox.jasonworden.com';
 const demo = new URL('../demo/', import.meta.url);
 const read = (file: string) => readFileSync(new URL(file, demo));
 const pages = readdirSync(demo).filter((file) => file.endsWith('.html'));
@@ -13,7 +13,9 @@ describe.each(pages)('demo/%s', (page) => {
   const html = read(page).toString('utf8');
 
   it('links the share card with its size and alt text, and a large-image preview', () => {
-    expect(html).toContain(`<meta property="og:image" content="${SITE}/og-card.png" />`);
+    expect(html.replace(/\s+/g, ' ')).toContain(
+      `<meta property="og:image" content="${SITE}/og-card.png" />`,
+    );
     expect(html).toContain('<meta property="og:image:width" content="1200" />');
     expect(html).toContain('<meta property="og:image:height" content="630" />');
     expect(html).toMatch(/<meta property="og:image:alt" content="[^"]+" \/>/);

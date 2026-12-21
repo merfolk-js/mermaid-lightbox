@@ -9,7 +9,7 @@ An Enlarge button and a modal dialog for [Mermaid](https://mermaid.js.org/) diag
 - **Images and anything else, if you want them.** `enhanceImages()` gives photos and screenshots the same button and dialog, and `enhanceLightbox()` does it for any element you select, such as wide tables. Both are off unless you call them.
 - **Small.** About 5.2 KB of JavaScript and 2.5 KB of CSS, gzipped, with everything; a bundler drops `enhanceImages()` and `enhanceLightbox()` if you don’t import them. No dependencies.
 
-**[Try the demo](https://mermaid-lightbox.merfolkjs.com/)** or read [the post that introduces it](https://jasonworden.com/blog/introducing-mermaid-lightbox/).
+**[Try the demo](https://merfolk-mermaid-lightbox.jasonworden.com/)** or read [the post that introduces it](https://jasonworden.com/blog/introducing-mermaid-lightbox/).
 
 [![npm](https://img.shields.io/npm/v/@merfolk-js/mermaid-lightbox)](https://www.npmjs.com/package/@merfolk-js/mermaid-lightbox)
 [![ci](https://github.com/merfolk-js/mermaid-lightbox/actions/workflows/ci.yml/badge.svg)](https://github.com/merfolk-js/mermaid-lightbox/actions/workflows/ci.yml)
@@ -217,7 +217,7 @@ The default, `placement: 'wrap'`, moves each diagram into a new wrapper element.
 
 Wrapping also changes what the diagram's siblings are, which can affect CSS such as `pre + p`. `placement: 'inside'` avoids that too.
 
-The [Vue demo](https://mermaid-lightbox.merfolkjs.com/vue.html) and its browser test cover this: Mermaid redrawing into the same element, Vue replacing and removing elements, and Vue rewriting a diagram's `class` attribute.
+The [Vue demo](https://merfolk-mermaid-lightbox.jasonworden.com/vue.html) and its browser test cover this: Mermaid redrawing into the same element, Vue replacing and removing elements, and Vue rewriting a diagram's `class` attribute.
 
 ## Other packages
 
@@ -281,16 +281,16 @@ All three build their internal IDs from the SVG's ID, and the library renames th
 
 Needs Node 26 and pnpm.
 
-| Command             | What it does                                                                                                       |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `pnpm test`         | Unit tests in happy-dom                                                                                            |
-| `pnpm build`        | Builds `dist/`: ES module, script-tag bundle, types and CSS                                                        |
-| `pnpm test:size`    | Checks the built files against their size budgets                                                                  |
-| `pnpm test:e2e`     | Browser tests against the built files in Chromium, Firefox and WebKit, each with Mermaid 11, 12 and 13             |
-| `pnpm bench`        | Timings in Chromium, written to `bench/results.md`                                                                 |
-| `pnpm demo`         | Serves the demo pages locally ([hosted copy](https://mermaid-lightbox.merfolkjs.com/), see [demo/](demo/))         |
-| `pnpm lint:mermaid` | Checks the Mermaid diagrams in the Markdown files with [mermaid-lint](https://github.com/jasonworden/mermaid-lint) |
-| `pnpm verify`       | Formatting, lint, Mermaid lint, spelling, unused code, workflow lint, types, unit tests, build and size budget     |
+| Command             | What it does                                                                                                         |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `pnpm test`         | Unit tests in happy-dom                                                                                              |
+| `pnpm build`        | Builds `dist/`: ES module, script-tag bundle, types and CSS                                                          |
+| `pnpm test:size`    | Checks the built files against their size budgets                                                                    |
+| `pnpm test:e2e`     | Browser tests against the built files in Chromium, Firefox and WebKit, each with Mermaid 11, 12 and 13               |
+| `pnpm bench`        | Timings in Chromium, written to `bench/results.md`                                                                   |
+| `pnpm demo`         | Serves the demo pages locally ([hosted copy](https://merfolk-mermaid-lightbox.jasonworden.com/), see [demo/](demo/)) |
+| `pnpm lint:mermaid` | Checks the Mermaid diagrams in the Markdown files with [mermaid-lint](https://github.com/jasonworden/mermaid-lint)   |
+| `pnpm verify`       | Formatting, lint, Mermaid lint, spelling, unused code, workflow lint, types, unit tests, build and size budget       |
 
 The browser tests and benchmarks need Playwright's browsers once: `pnpm exec playwright install`. Each browser test project is named for its browser and Mermaid major, so `pnpm test:e2e --project=firefox-mermaid-11` runs one pair and `--project='*-mermaid-12'` one Mermaid version.
 

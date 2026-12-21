@@ -73,7 +73,7 @@ clash with the original. It is one dependency-free package: the source is in
   [RELEASING.md](RELEASING.md).
 - **Keep the library dependency-free** and inside its size budgets.
 - **The demo pages are the project's website.** `demo/` is published to
-  <https://mermaid-lightbox.merfolkjs.com/> on every push to `main`
+  <https://merfolk-mermaid-lightbox.jasonworden.com/> on every push to `main`
   ([demo/README.md](demo/README.md)). Each page keeps its search and
   link-preview tags: a title, a description, a canonical link, and `og:` tags
   with the share card (`demo/og-card.png`, drawn with merfolk-js/brand's card
