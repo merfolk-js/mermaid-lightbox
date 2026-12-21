@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const SITE = 'https://mermaid-lightbox.merfolkjs.com';
+const SITE = 'https://merfolk-mermaid-lightbox.jasonworden.com';
 const demo = new URL('../demo/', import.meta.url);
 const read = (file: string) => readFileSync(new URL(file, demo));
 const pages = readdirSync(demo).filter((file) => file.endsWith('.html'));

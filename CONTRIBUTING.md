@@ -25,7 +25,7 @@ brew bundle
 
 Keep the library dependency-free and inside the size budgets in `scripts/check-size.mjs`.
 
-Merging to `main` republishes the [demo pages](demo/README.md) at <https://mermaid-lightbox.merfolkjs.com/>, so a change to them goes live on merge.
+Merging to `main` republishes the [demo pages](demo/README.md) at <https://merfolk-mermaid-lightbox.jasonworden.com/>, so a change to them goes live on merge.
 
 ## Pull request titles
 
