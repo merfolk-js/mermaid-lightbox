@@ -13,7 +13,9 @@ describe.each(pages)('demo/%s', (page) => {
   const html = read(page).toString('utf8');
 
   it('links the share card with its size and alt text, and a large-image preview', () => {
-    expect(html).toContain(`<meta property="og:image" content="${SITE}/og-card.png" />`);
+    expect(html.replace(/\s+/g, " ")).toContain(
+      `<meta property="og:image" content="${SITE}/og-card.png" />`,
+    );
     expect(html).toContain('<meta property="og:image:width" content="1200" />');
     expect(html).toContain('<meta property="og:image:height" content="630" />');
     expect(html).toMatch(/<meta property="og:image:alt" content="[^"]+" \/>/);
