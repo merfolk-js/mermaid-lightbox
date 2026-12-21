@@ -3,8 +3,8 @@
 Two pages that show the library working. Both are hosted at
 <https://merfolk-mermaid-lightbox.jasonworden.com/>.
 
-| Page                     | Hosted                                                                                     | What it shows                                                                                                             |
-| ------------------------ | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| Page                     | Hosted                                                                                                         | What it shows                                                                                                             |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | [index.html](index.html) | [merfolk-mermaid-lightbox.jasonworden.com](https://merfolk-mermaid-lightbox.jasonworden.com/)                  | Four diagrams on a static page, with the default `placement: 'wrap'`                                                      |
 | [vue.html](vue.html)     | [merfolk-mermaid-lightbox.jasonworden.com/vue.html](https://merfolk-mermaid-lightbox.jasonworden.com/vue.html) | A Vue app that re-renders its diagrams in several ways, with `placement: 'inside'`; each keeps one working Enlarge button |
 

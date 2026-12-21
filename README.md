@@ -281,16 +281,16 @@ All three build their internal IDs from the SVG's ID, and the library renames th
 
 Needs Node 26 and pnpm.
 
-| Command             | What it does                                                                                                       |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `pnpm test`         | Unit tests in happy-dom                                                                                            |
-| `pnpm build`        | Builds `dist/`: ES module, script-tag bundle, types and CSS                                                        |
-| `pnpm test:size`    | Checks the built files against their size budgets                                                                  |
-| `pnpm test:e2e`     | Browser tests against the built files in Chromium, Firefox and WebKit, each with Mermaid 11, 12 and 13             |
-| `pnpm bench`        | Timings in Chromium, written to `bench/results.md`                                                                 |
-| `pnpm demo`         | Serves the demo pages locally ([hosted copy](https://merfolk-mermaid-lightbox.jasonworden.com/), see [demo/](demo/))         |
-| `pnpm lint:mermaid` | Checks the Mermaid diagrams in the Markdown files with [mermaid-lint](https://github.com/jasonworden/mermaid-lint) |
-| `pnpm verify`       | Formatting, lint, Mermaid lint, spelling, unused code, workflow lint, types, unit tests, build and size budget     |
+| Command             | What it does                                                                                                         |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `pnpm test`         | Unit tests in happy-dom                                                                                              |
+| `pnpm build`        | Builds `dist/`: ES module, script-tag bundle, types and CSS                                                          |
+| `pnpm test:size`    | Checks the built files against their size budgets                                                                    |
+| `pnpm test:e2e`     | Browser tests against the built files in Chromium, Firefox and WebKit, each with Mermaid 11, 12 and 13               |
+| `pnpm bench`        | Timings in Chromium, written to `bench/results.md`                                                                   |
+| `pnpm demo`         | Serves the demo pages locally ([hosted copy](https://merfolk-mermaid-lightbox.jasonworden.com/), see [demo/](demo/)) |
+| `pnpm lint:mermaid` | Checks the Mermaid diagrams in the Markdown files with [mermaid-lint](https://github.com/jasonworden/mermaid-lint)   |
+| `pnpm verify`       | Formatting, lint, Mermaid lint, spelling, unused code, workflow lint, types, unit tests, build and size budget       |
 
 The browser tests and benchmarks need Playwright's browsers once: `pnpm exec playwright install`. Each browser test project is named for its browser and Mermaid major, so `pnpm test:e2e --project=firefox-mermaid-11` runs one pair and `--project='*-mermaid-12'` one Mermaid version.
 
