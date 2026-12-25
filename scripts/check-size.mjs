@@ -7,13 +7,13 @@ const BUDGETS = {
   'mermaid-lightbox.js': 6000,
   'mermaid-lightbox.iife.js': 5500,
   'style.css': 2750,
-  'zoom.js': 3750,
-  'zoom.iife.js': 3400,
-  'zoom.css': 2100,
+  'zoom.js': 4400,
+  'zoom.iife.js': 3950,
+  'zoom.css': 3000,
 };
 
-/** Zoom is opt-in, so a page that doesn't ask for it must not download any of it. */
-const CORE_SCRIPTS = ['mermaid-lightbox.js', 'mermaid-lightbox.iife.js'];
+/** Zoom is opt-in, so a page that doesn't ask for it must not download any of it, tooltips included. */
+const CORE_FILES = ['mermaid-lightbox.js', 'mermaid-lightbox.iife.js', 'style.css'];
 
 let failed = false;
 for (const [file, budget] of Object.entries(BUDGETS)) {
@@ -24,9 +24,11 @@ for (const [file, budget] of Object.entries(BUDGETS)) {
   console.log(
     `${ok ? 'ok  ' : 'FAIL'} ${file}: ${source.length} B, ${gzipped} B gzipped (budget ${budget} B)`,
   );
-  if (CORE_SCRIPTS.includes(file) && source.includes('mermaid-lightbox-zoom')) {
+  if (!CORE_FILES.includes(file)) continue;
+  for (const name of ['mermaid-lightbox-zoom', 'mermaid-lightbox-tip']) {
+    if (!source.includes(name)) continue;
     failed = true;
-    console.log(`FAIL ${file}: contains zoom code`);
+    console.log(`FAIL ${file}: contains ${name}`);
   }
 }
 if (failed) process.exit(1);

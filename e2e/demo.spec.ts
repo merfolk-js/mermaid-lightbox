@@ -80,6 +80,27 @@ for (const { path } of PAGES) {
   });
 }
 
+test('the demo page zooms the text of its table', async ({ page, mermaidMajor }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`/demo/?mermaid=${mermaidMajor}`);
+  // The diagrams push the table down as they are drawn, away from a click.
+  await expect(page.locator('pre.mermaid > svg')).toHaveCount(4);
+  await page.getByRole('button', { name: /^Enlarge: / }).click();
+  const open = page.locator('dialog.mermaid-lightbox[open]');
+  const textWidth = () =>
+    open
+      .locator('td')
+      .first()
+      .evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getBoundingClientRect().width;
+      });
+  const before = await textWidth();
+  await open.getByRole('button', { name: 'Zoom in' }).click();
+  await expect.poll(async () => (await textWidth()) / before).toBeGreaterThan(1.2);
+});
+
 // Mermaid imports each diagram type's file when it first draws one. A browser keeps a failed
 // import for the rest of the page load, so the page says so and offers the reload that clears it,
 // in place of Mermaid's "Syntax error in text" graphic.

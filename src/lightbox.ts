@@ -75,6 +75,8 @@ export function createLightbox(
   panel.append(closeButton, inner);
   dialog.append(panel);
   doc.body.append(dialog);
+  // An add-on relies on the `mermaid-lightbox-panel` and `mermaid-lightbox-inner` class
+  // names, and on a new `shown` object for each opening, by which it tells them apart.
   const zoomed = zoom?.(dialog);
 
   // The control that opened the dialog; focus returns to it on close.

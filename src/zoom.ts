@@ -1,8 +1,10 @@
 import type { LightboxShown, LightboxZoom } from './lightbox';
 import {
   type ZoomRange,
+  atFit,
   canZoom,
   clampScale,
+  openingScale,
   stepScale,
   toggleScale,
   zoomRange,
@@ -21,6 +23,8 @@ export interface ZoomText {
 export interface ZoomOptions {
   /** The largest scale the reader can zoom to. An image stops at 1. Default 4. */
   max?: number;
+  /** Show a button's name above it on hover and keyboard focus. `false` uses `title`. Default `true`. */
+  tooltips?: boolean;
   text?: Partial<ZoomText>;
 }
 
@@ -43,8 +47,9 @@ const SETTLE = 400;
 /** Scales this close look the same, so there is nothing to glide between. */
 const SAME_SCALE = 0.0005;
 
-/** Close enough to fit that the fit button would seem to do nothing. */
-const AT_FIT = 0.005;
+/** How far an arrow key scrolls, in pixels, and a page key, as a fraction of the view. */
+const LINE = 40;
+const PAGE = 0.9;
 
 /** The most one wheel event counts for. A mouse wheel sends far more than a trackpad pinch. */
 const WHEEL_MOST = 30;
@@ -75,6 +80,15 @@ const PULSE_EVERY = 1500;
 const PULSE_CLASS = 'mermaid-lightbox-zoom-pulse';
 const PANNABLE_CLASS = 'mermaid-lightbox-pannable';
 const PANNING_CLASS = 'mermaid-lightbox-panning';
+
+/** Shows the `aria-label` of a button above it. See tooltip.css. */
+const TIP_CLASS = 'mermaid-lightbox-tip';
+
+/** The height that the buttons take from the content, which zoom.css pads it by. */
+const SPACE_PROPERTY = '--mermaid-lightbox-zoom-space';
+
+/** What scales with its width and height. A larger box alone leaves other content's text as it was. */
+const SCALES_WITH_BOX = /^(svg|img|canvas|video)$/i;
 
 /** A point of the content, as fractions of its width and height. */
 interface Anchor {
@@ -110,6 +124,7 @@ const distanceTo = (event: PointerEvent, from: Press) =>
  */
 export function zoom(options: ZoomOptions = {}): LightboxZoom {
   const text = { ...DEFAULT_TEXT, ...options.text };
+  const tooltips = options.tooltips ?? true;
 
   return (dialog) => {
     const doc = dialog.ownerDocument;
@@ -121,6 +136,9 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
     // screen; `goal` is the one being glided to, and the same when nothing glides.
     let shown: LightboxShown | null = null;
     let range: ZoomRange | null = null;
+    // The scale the core works out, and the height that the buttons then take.
+    let coreScale = 0;
+    let space = 0;
     let scale = 0;
     let goal = 0;
     let zoomed = false;
@@ -148,7 +166,8 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
       button.type = 'button';
       button.className = `mermaid-lightbox-zoom-${part}`;
       button.setAttribute('aria-label', name);
-      button.title = name;
+      if (tooltips) button.classList.add(TIP_CLASS);
+      else button.title = name;
       button.addEventListener('click', () => {
         if (button.getAttribute('aria-disabled') !== 'true') onPress();
       });
@@ -164,13 +183,16 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
       else button.removeAttribute('aria-disabled');
     };
 
-    const updateButtons = () => {
+    const showButtons = () => {
       const zoomable = canZoomNow();
       dialog.classList.toggle('mermaid-lightbox-zoomable', zoomable);
       group.hidden = !zoomable;
+    };
+
+    const updateButtons = () => {
       if (!range) return;
       dim(outButton, goal <= range.floor);
-      dim(fitButton, Math.abs(goal - range.fit) <= AT_FIT);
+      dim(fitButton, atFit(goal, range));
       dim(inButton, goal >= range.ceiling);
     };
 
@@ -185,9 +207,11 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
 
     /** Call `draw` each frame with how far through it is, up to 1. Returns how to stop. */
     const animate = (duration: number, draw: (progress: number) => void) => {
-      const start = performance.now();
+      // From the first frame, as another document's frames count from another time.
+      let start: number | undefined;
       const step = (now: number) => {
-        const progress = Math.min(1, Math.max(0, (now - start) / duration));
+        start ??= now;
+        const progress = Math.min(1, (now - start) / duration);
         draw(progress);
         if (progress < 1) frame = view.requestAnimationFrame(step);
       };
@@ -224,6 +248,7 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
       view.cancelAnimationFrame(cuesFrame);
       view.clearTimeout(levelTimer);
       level.textContent = '';
+      shown?.node.style.removeProperty('zoom');
       shown = range = lastTap = pinch = gesture = null;
       zoomed = dragged = false;
     };
@@ -231,6 +256,8 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
     /** How far the content can scroll each way. */
     const roomAcross = () => inner.scrollWidth - inner.clientWidth;
     const roomDown = () => inner.scrollHeight - inner.clientHeight;
+
+    const canScroll = () => roomAcross() > 1 || roomDown() > 1;
 
     /** The sides with more of the content beyond them. */
     const sidesWithMore = () => {
@@ -253,7 +280,7 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
     /** Set the cursor and the edge fades for where the content is scrolled to. */
     const updateCues = () => {
       const zoomable = canZoomNow();
-      inner.classList.toggle(PANNABLE_CLASS, zoomable && (roomAcross() > 1 || roomDown() > 1));
+      inner.classList.toggle(PANNABLE_CLASS, zoomable && canScroll());
       const more = zoomable ? sidesWithMore().join(' ') : '';
       if (more) inner.dataset.more = more;
       else delete inner.dataset.more;
@@ -278,10 +305,10 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
       pulseTimer = view.setTimeout(endPulse, PULSE_EVERY);
     };
 
-    /** Client (x, y), or the middle of the view for whichever isn't given. */
+    /** Client (x, y), or the middle of the view above the buttons for whichever isn't given. */
     const viewPoint = (x?: number, y?: number) => {
       const box = inner.getBoundingClientRect();
-      return { x: x ?? box.left + box.width / 2, y: y ?? box.top + box.height / 2 };
+      return { x: x ?? box.left + box.width / 2, y: y ?? box.top + (box.height - space) / 2 };
     };
 
     /** The point of the content at client (x, y); null when it has no layout. */
@@ -292,16 +319,40 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
       return { fx: (point.x - box.left) / box.width, fy: (point.y - box.top) / box.height };
     };
 
+    /** Size the content for `scale`. Returns the scale for the core to size it at. */
+    const resize = ({ node, natural }: LightboxShown) => {
+      const { style } = node;
+      const sizedByBox = SCALES_WITH_BOX.test(node.tagName);
+      const boxScale = sizedByBox ? scale : coreScale;
+      style.width = `${natural.width * boxScale}px`;
+      style.height = `${natural.height * boxScale}px`;
+      if (sizedByBox) return scale;
+
+      style.removeProperty('zoom');
+      let factor = scale / coreScale;
+      if (factor !== 1) style.setProperty('zoom', `${factor}`);
+      // Small text is wider than its share, so a table could end up past the
+      // edge of a view it should fit. Each try gets closer.
+      const mostWidth = Math.max(natural.width * scale, inner.clientWidth);
+      const mostHeight = Math.max(natural.height * scale, inner.clientHeight - space);
+      for (let tries = 0; factor < 1 && tries < 4; tries++) {
+        const { width, height } = node.getBoundingClientRect();
+        const over = Math.max(width / mostWidth, height / mostHeight);
+        if (over <= 1.001) break;
+        factor /= over;
+        style.setProperty('zoom', `${factor}`);
+      }
+      return coreScale;
+    };
+
     /** Show the content at `next`, scrolled so that `anchor` is at client (x, y). */
     const apply = (next: number, anchor: Anchor | null, x?: number, y?: number) => {
       if (!shown) return;
-      const { node, natural } = shown;
-      node.style.width = `${natural.width * next}px`;
-      node.style.height = `${natural.height * next}px`;
       if (next !== scale) announceSoon();
       scale = next;
+      resize(shown);
       if (anchor) {
-        const box = node.getBoundingClientRect();
+        const box = shown.node.getBoundingClientRect();
         const point = viewPoint(x, y);
         inner.scrollLeft += box.left + anchor.fx * box.width - point.x;
         inner.scrollTop += box.top + anchor.fy * box.height - point.y;
@@ -352,6 +403,29 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
       if (range) zoomTo(range.fit, undefined, undefined, true);
     };
 
+    /** Scroll as far as `key` asks for. Returns whether there was room to. */
+    const scrollByKey = (key: string) => {
+      const page = inner.clientHeight * PAGE;
+      const end = inner.scrollHeight;
+      const by = {
+        ArrowLeft: [-LINE, 0],
+        ArrowRight: [LINE, 0],
+        ArrowUp: [0, -LINE],
+        ArrowDown: [0, LINE],
+        PageUp: [0, -page],
+        PageDown: [0, page],
+        Home: [0, -end],
+        End: [0, end],
+      }[key];
+      if (!by || !canScroll()) return false;
+      // The rest of a glide would scroll it back.
+      if (scale !== goal) zoomTo(goal);
+      const { scrollLeft, scrollTop } = inner;
+      // The page's own style can't make this one smooth.
+      inner.scrollBy({ left: by[0]!, top: by[1]!, behavior: 'instant' });
+      return inner.scrollLeft !== scrollLeft || inner.scrollTop !== scrollTop;
+    };
+
     /** Whether a key pressed on `el` types into it or changes its value. */
     const takesTyping = (el: HTMLElement) =>
       el.isContentEditable || el.closest('input, select, textarea') !== null;
@@ -364,7 +438,7 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
       if (event.key === '+' || event.key === '=') zoomIn();
       else if (event.key === '-') zoomOut();
       else if (event.key === '0') zoomToFit();
-      else return;
+      else if (!scrollByKey(event.key)) return;
       event.preventDefault();
     };
 
@@ -431,7 +505,8 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
         return;
       }
       if (!dragging) {
-        if (distanceTo(event, press) <= DRAG_SLOP) return;
+        // With nowhere to move to, it is still a click, however shaky.
+        if (distanceTo(event, press) <= DRAG_SLOP || !canScroll()) return;
         dragging = true;
         inner.setPointerCapture(event.pointerId);
         inner.classList.add(PANNING_CLASS);
@@ -529,9 +604,9 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
     group.append(level);
     inner.after(group);
 
-    // On the panel, as a pinch that starts over the buttons would zoom the page.
-    on(panel, 'wheel', onWheel, { passive: false });
-    for (const type of ['gesturestart', 'gesturechange', 'gestureend']) on(panel, type, onGesture);
+    // On the dialog, as a pinch over the buttons or the backdrop would zoom the page.
+    on(dialog, 'wheel', onWheel, { passive: false });
+    for (const type of ['gesturestart', 'gesturechange', 'gestureend']) on(dialog, type, onGesture);
     on(inner, 'scroll', updateCues);
     on(inner, 'dragstart', (event) => event.preventDefault());
     on(inner, 'pointerdown', onPointerDown);
@@ -570,11 +645,14 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
       // Browsers fire `close` late, so it can land after the next opening.
       if (dialog.open) return;
       reset();
-      updateButtons();
+      showButtons();
       updateCues();
     });
 
-    return (content, available, opening) => {
+    /** The height from the top of the buttons down, by the layout, as they may be rising in. */
+    const buttonsHeight = () => Math.max(0, panel.clientHeight - group.offsetTop);
+
+    return (content, available, given) => {
       stopGlide();
       // The core passes a new object each time it opens, and the same one on a resize.
       if (content !== shown) {
@@ -582,22 +660,35 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
         shown = content;
         nudgeTimer = view.setTimeout(nudge, NUDGE_DELAY);
       }
-      const cap = content.node.tagName === 'IMG' ? 1 : (options.max ?? DEFAULT_MAX);
-      range = zoomRange(content.natural, available, content.limits, opening, cap);
-      if (!canZoomNow()) {
+      const { node, natural, limits } = content;
+      const cap = node.tagName === 'IMG' ? 1 : (options.max ?? DEFAULT_MAX);
+      const fitted = zoomed && range !== null && atFit(goal, range);
+      let opening = given;
+      coreScale = given;
+      range = zoomRange(natural, available, limits, opening, cap);
+      showButtons();
+      if (canZoomNow()) {
+        space = buttonsHeight();
+        inner.style.setProperty(SPACE_PROPERTY, `${space}px`);
+        const clear = { width: available.width, height: available.height - space };
+        opening = openingScale(natural, clear, limits, given);
+        range = zoomRange(natural, clear, limits, opening, cap);
+      } else {
         zoomed = false;
         endPress();
         // The end of either would go unheard.
         pinch = gesture = null;
       }
-      goal = zoomed ? clampScale(goal, range) : opening;
+      // Once the reader has zoomed it is their scale, or fit if that is what they chose.
+      if (!zoomed) goal = opening;
+      else goal = fitted ? range.fit : clampScale(goal, range);
       if (zoomed && goal !== scale) announceSoon();
       scale = goal;
       updateButtons();
       // The core gives the content its size once this returns.
       view.cancelAnimationFrame(cuesFrame);
       cuesFrame = view.requestAnimationFrame(updateCues);
-      return scale;
+      return resize(content);
     };
   };
 }

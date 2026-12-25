@@ -1,4 +1,7 @@
-import { readFileSync, readdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type LightboxHandle, enhanceLightbox, enhanceMermaid } from '../src/index';
 import { type ZoomOptions, zoom } from '../src/zoom';
@@ -52,9 +55,9 @@ describe('zoom: the buttons', () => {
     expect($('.mermaid-lightbox-inner').nextElementSibling).toBe(group());
     expect(group().outerHTML).toBe(
       '<div class="mermaid-lightbox-zoom" role="group" aria-label="Zoom" hidden="">' +
-        '<button type="button" class="mermaid-lightbox-zoom-out" aria-label="Zoom out" title="Zoom out"></button>' +
-        '<button type="button" class="mermaid-lightbox-zoom-fit" aria-label="Fit to view" title="Fit to view"></button>' +
-        '<button type="button" class="mermaid-lightbox-zoom-in" aria-label="Zoom in" title="Zoom in"></button>' +
+        '<button type="button" class="mermaid-lightbox-zoom-out mermaid-lightbox-tip" aria-label="Zoom out"></button>' +
+        '<button type="button" class="mermaid-lightbox-zoom-fit mermaid-lightbox-tip" aria-label="Fit to view"></button>' +
+        '<button type="button" class="mermaid-lightbox-zoom-in mermaid-lightbox-tip" aria-label="Zoom in"></button>' +
         '<span class="mermaid-lightbox-zoom-level" aria-live="polite"></span></div>',
     );
   });
@@ -63,9 +66,21 @@ describe('zoom: the buttons', () => {
     setup({ text: { zoomIn: 'Agrandir', group: 'Zoom FR' } });
     expect(group().getAttribute('aria-label')).toBe('Zoom FR');
     expect(button('in').getAttribute('aria-label')).toBe('Agrandir');
-    expect(button('in').title).toBe('Agrandir');
     expect(button('out').getAttribute('aria-label')).toBe('Zoom out');
     expect(button('fit').getAttribute('aria-label')).toBe('Fit to view');
+  });
+
+  it('names them with `title` instead of the tooltips when asked to', () => {
+    setup({ tooltips: false, text: { zoomIn: 'Agrandir' } });
+    expect(handle.dialog.querySelector('.mermaid-lightbox-tip')).toBeNull();
+    for (const [name, title] of [
+      ['out', 'Zoom out'],
+      ['fit', 'Fit to view'],
+      ['in', 'Agrandir'],
+    ] as const) {
+      expect(button(name).title).toBe(title);
+      expect(button(name).getAttribute('aria-label')).toBe(title);
+    }
   });
 
   it('shows them while something that can be zoomed is open', async () => {
@@ -159,7 +174,10 @@ describe('zoom: typing in the enlarged content', () => {
     const copy = lightbox.dialog.querySelector<HTMLElement>('.form')!;
     const zoomIn = lightbox.dialog.querySelector<HTMLElement>('.mermaid-lightbox-zoom-in')!;
     zoomIn.click();
-    return { lightbox, copy, zoomIn, width: () => parseFloat(copy.style.width) };
+    // HTML zooms by the CSS property, which leaves its own width as it was.
+    const width = () =>
+      parseFloat(copy.style.width) * (parseFloat(copy.style.getPropertyValue('zoom')) || 1);
+    return { lightbox, copy, zoomIn, width };
   }
   const pressOn = (target: Element, key: string) => {
     const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
@@ -189,6 +207,53 @@ describe('zoom: typing in the enlarged content', () => {
       expect(width()).toBeCloseTo(93.75);
     }
     lightbox.destroy();
+  });
+});
+
+describe('zoom: HTML', () => {
+  /** Open `el`, which is 100 by 50 at full size, at its opening scale of 0.75. */
+  const openContent = (html: string, copy?: (el: HTMLElement) => HTMLElement) => {
+    document.body.innerHTML = `<div class="wrap">${html}</div>`;
+    const el = document.querySelector<HTMLElement>('.wrap > *')!;
+    handle = enhanceLightbox({
+      selector: '.wrap > *',
+      minScale: 0.75,
+      size: () => ({ width: 100, height: 50 }),
+      ...(copy ? { copy } : {}),
+      zoom: zoom(),
+    });
+    handle.open(el);
+    return $('.mermaid-lightbox-inner > *');
+  };
+  const zoomOf = (el: HTMLElement) => el.style.getPropertyValue('zoom');
+
+  it('zooms with the CSS property, from the size the core gives it', () => {
+    const table = openContent('<table></table>');
+    expect(zoomOf(table)).toBe('');
+    button('in').click();
+    expect(table.style.width).toBe('75px');
+    expect(parseFloat(zoomOf(table))).toBeCloseTo(1.25);
+    window.dispatchEvent(new Event('resize'));
+    expect(table.style.width).toBe('75px');
+    expect(parseFloat(zoomOf(table))).toBeCloseTo(1.25);
+    button('fit').click();
+    expect(zoomOf(table)).toBe('');
+  });
+
+  it('takes the property off on close, as a page can show the same node again', async () => {
+    const node = document.createElement('table');
+    openContent('<table></table>', () => node);
+    button('in').click();
+    expect(zoomOf(node)).not.toBe('');
+    handle.close();
+    await vi.waitFor(() => expect(zoomOf(node)).toBe(''));
+  });
+
+  it.each(['svg', 'img', 'canvas', 'video'])('sizes a copy that is a %s', (tag) => {
+    const el = openContent('<table></table>', () => document.createElement(tag));
+    button('in').click();
+    expect(parseFloat(el.style.width)).toBeCloseTo(93.75);
+    expect(zoomOf(el)).toBe('');
   });
 });
 
@@ -285,12 +350,14 @@ describe('zoom: gestures', () => {
   });
 
   /** Press the mouse on `target` and move it. Returns whether that is a drag of the content. */
-  const drag = (target: Element, x = 0, y = 0) => {
+  const drag = (target: Element, x = 0, y = 0, goesOn = true) => {
     const inner = $('.mermaid-lightbox-inner');
     inner.setPointerCapture = () => {};
     // The space inside the scrollbars, which there is no layout to give.
     Object.defineProperty(inner, 'clientWidth', { value: 200, configurable: true });
     Object.defineProperty(inner, 'clientHeight', { value: 100, configurable: true });
+    // Only content that goes on can be dragged.
+    Object.defineProperty(inner, 'scrollWidth', { value: goesOn ? 300 : 200, configurable: true });
     const mouse = { pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, clientY: y };
     send('pointerdown', { ...mouse, clientX: x }, target);
     send('pointermove', { ...mouse, clientX: x - 50 }, target);
@@ -312,6 +379,15 @@ describe('zoom: gestures', () => {
     send('pointerdown', {}, handle.dialog);
     expect(send('click', {}, handle.dialog).defaultPrevented).toBe(false);
     expect(handle.dialog.open).toBe(false);
+  });
+
+  it('leaves the click to a press that moved with nowhere to go', () => {
+    setup();
+    open();
+    const inner = $('.mermaid-lightbox-inner');
+    expect(drag(inner, 0, 0, false)).toBe(false);
+    send('pointerup', { pointerId: 1, pointerType: 'mouse' }, inner);
+    expect(send('click').defaultPrevented).toBe(false);
   });
 
   it.each([
@@ -380,6 +456,29 @@ describe('zoom: sessions', () => {
     expect(width()).toBeCloseTo(93.75);
   });
 
+  it('stays fitted through a resize, once the reader has chosen fit', () => {
+    document.body.innerHTML = diagram('first');
+    handle = enhanceMermaid({ minScale: 0.75, maxScale: 2, zoom: zoom() });
+    let space = 50;
+    for (const side of ['clientWidth', 'clientHeight']) {
+      Object.defineProperty(handle.dialog, side, { get: () => space });
+    }
+    const resize = (to: number) => {
+      space = to;
+      window.dispatchEvent(new Event('resize'));
+    };
+    open();
+    expect(width()).toBe(75);
+    button('fit').click();
+    expect(width()).toBe(50);
+    // Between the old fit and the smallest scale the core would use, and above both.
+    for (const to of [60, 120, 40]) {
+      resize(to);
+      expect(width()).toBe(to);
+      expect(button('fit').getAttribute('aria-disabled')).toBe('true');
+    }
+  });
+
   it('says the level once a zoom has settled, and forgets it on close', async () => {
     vi.useFakeTimers();
     setup();
@@ -433,6 +532,27 @@ describe('zoom: the glide', () => {
     expect(width()).toBeCloseTo(93.75);
   });
 
+  it("runs on the frames' own clock, which can differ from the page's", () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((frame) => frames.push(frame));
+    setup();
+    open();
+    // The one the opening asked for.
+    frames.length = 0;
+    button('in').click();
+    const start = performance.now() - 100_000;
+    for (const [after, low, high] of [
+      [0, 75, 75],
+      [90, 80, 93.7],
+      [180, 93.75, 93.75],
+    ] as const) {
+      frames.pop()!(start + after);
+      expect(width(), `${after} ms`).toBeGreaterThanOrEqual(low);
+      expect(width(), `${after} ms`).toBeLessThanOrEqual(high);
+    }
+    expect(frames).toEqual([]);
+  });
+
   it('makes two steps of two quick presses', () => {
     setup();
     open();
@@ -484,6 +604,44 @@ describe('zoom: the files', () => {
     expect(decodeURIComponent(icon!)).toContain(`<path d='${path}'/>`);
   });
 
+  it('keeps two quick taps on a button from zooming the page', () => {
+    const css = readFileSync(`${src}zoom.css`, 'utf8');
+    const [, rule] = css.match(/\n\.mermaid-lightbox-zoom > button \{([^}]*)\}/)!;
+    expect(rule).toContain('touch-action: manipulation;');
+  });
+
+  it('ships the tooltip in zoom.css, as a unit that knows nothing of zoom', () => {
+    const tooltip = readFileSync(`${src}tooltip.css`, 'utf8');
+    expect(tooltip).not.toMatch(/zoom/i);
+    const out = mkdtempSync(join(tmpdir(), 'mermaid-lightbox-'));
+    try {
+      execFileSync('node', ['scripts/copy-style.mjs', out]);
+      const shipped = readFileSync(join(out, 'zoom.css'), 'utf8');
+      expect(shipped.split(tooltip)).toHaveLength(2);
+      expect(shipped).toContain('.mermaid-lightbox-zoom {');
+      expect(shipped).not.toContain('@import');
+      expect(readFileSync(join(out, 'style.css'), 'utf8')).toBe(
+        readFileSync(`${src}style.css`, 'utf8'),
+      );
+    } finally {
+      rmSync(out, { recursive: true });
+    }
+  });
+
+  /** The zoom files that `source` names in quotes, however it imports them. */
+  const zoomFilesIn = (source: string) =>
+    [...source.matchAll(/(['"`])(\.\/zoom[\w./-]*)\1/g)].map(([, , file]) => file);
+
+  it.each([
+    ["import './zoom';", './zoom'],
+    ["const { zoom } = await import('./zoom');", './zoom'],
+    ["import { canZoom } from './zoom-scale';", './zoom-scale'],
+    ["import './zoom.css';", './zoom.css'],
+    ['export * from "./zoom.js";', './zoom.js'],
+  ])('sees the zoom file in: %s', (source, file) => {
+    expect(zoomFilesIn(source)).toEqual([file]);
+  });
+
   const imports = (file: string) =>
     [
       ...readFileSync(src + file, 'utf8').matchAll(/^(?:import|export)\s[^;]*?from\s+'([^']+)'/gm),
@@ -493,11 +651,8 @@ describe('zoom: the files', () => {
     const files = readdirSync(src).filter((file) => file.endsWith('.ts'));
     expect(files).toContain('zoom.ts');
     for (const file of files) {
-      if (file === 'zoom.ts') continue;
-      expect(
-        imports(file).filter(({ from }) => /^\.\/zoom(-scale)?$/.test(from!)),
-        file,
-      ).toEqual([]);
+      if (file.startsWith('zoom')) continue;
+      expect(zoomFilesIn(readFileSync(src + file, 'utf8')), file).toEqual([]);
     }
     for (const file of ['zoom.ts', 'zoom-scale.ts']) {
       const values = imports(file).filter(({ typeOnly }) => !typeOnly);

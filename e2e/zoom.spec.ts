@@ -42,10 +42,15 @@ async function pointIn(page: Page, fx: number, fy: number): Promise<Point> {
   return { x: Math.round(view.x + view.width * fx), y: Math.round(view.y + view.height * fy) };
 }
 
-/** The client point at the middle of the scrolling element. */
+/** The height that the scrolling element keeps clear of content, under the buttons. */
+const underButtons = (page: Page) =>
+  inner(page).evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom));
+
+/** The client point at the middle of the scrolling element, above the buttons. */
 async function middle(page: Page) {
   const view = await box(page, '.mermaid-lightbox-inner');
-  return { x: view.x + view.width / 2, y: view.y + view.height / 2 };
+  const height = view.height - (await underButtons(page));
+  return { x: view.x + view.width / 2, y: view.y + height / 2 };
 }
 
 /** The point of the diagram at a client point, as fractions of its width and height. */
@@ -141,7 +146,7 @@ test.describe('zoom', () => {
   }
 
   /**
-   * Open `source` in a window whose view is exactly the diagram's natural size,
+   * Open `source` in a window whose space for it is exactly the diagram's natural size,
    * so that it opens at fit, at a scale of 1, with no space around it. Any
    * point of it can then stay where it is as it grows.
    */
@@ -154,10 +159,13 @@ test.describe('zoom', () => {
     await enhanceWithZoom(page);
     await page.locator('.mermaid-enlarge').click();
     const view = await box(page, '.mermaid-lightbox-inner');
+    // The view goes on under the buttons, where fitted content doesn't.
     const viewport = page.viewportSize()!;
     await page.setViewportSize({
       width: Math.ceil(viewport.width - view.width + natural.width),
-      height: Math.ceil(viewport.height - view.height + natural.height),
+      height: Math.ceil(
+        viewport.height - view.height + natural.height + (await underButtons(page)),
+      ),
     });
     await expectWidth(page, natural.width);
     await expect(button(page, 'Fit to view')).toHaveAttribute('aria-disabled', 'true');
@@ -344,7 +352,9 @@ test.describe('zoom', () => {
     await expectSameFraction(page, at, before, 0.005);
   });
 
-  test('Ctrl + wheel over the buttons zooms the diagram and not the page', async ({ page }) => {
+  test('Ctrl + wheel over the buttons or the backdrop zooms the diagram and not the page', async ({
+    page,
+  }) => {
     const { width } = await openFilling(page);
     await dialog(page).evaluate((el) => {
       const globals = window as unknown as { prevented: boolean[] };
@@ -365,6 +375,13 @@ test.describe('zoom', () => {
     await page.keyboard.up('Control');
     await expectWidth(page, width * Math.exp(0.3));
     expect(await prevented()).toEqual([false, true]);
+    // Nor does the page zoom from the backdrop around the panel.
+    await page.mouse.move(6, 6);
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -100);
+    await page.keyboard.up('Control');
+    await expectWidth(page, width * Math.exp(0.6));
+    expect(await prevented()).toEqual([false, true, true]);
   });
 
   test('⌘ + wheel zooms too', async ({ page }) => {
@@ -414,11 +431,11 @@ test.describe('zoom', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openFilling(page);
     const before = await box(page, '.mermaid-lightbox-zoom');
-    const at = await pointIn(page, 0.5, 0.5);
-    await page.mouse.move(at.x, at.y);
-    await page.mouse.wheel(0, 100);
-    await expect(group(page)).toHaveClass(/mermaid-lightbox-zoom-pulse/);
     const during = await group(page).evaluate((el) => {
+      // In the same task as the rest, or a slow machine could miss the ring.
+      document
+        .querySelector('.mermaid-lightbox-inner')!
+        .dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true, cancelable: true }));
       const [animation] = el.getAnimations() as CSSAnimation[];
       animation!.pause();
       // Where the full pulse is at its largest.
@@ -564,6 +581,254 @@ test.describe('zoom', () => {
     expect(await clicks()).toBe(1);
   });
 
+  test('a shaky click on a link in a fitted diagram follows it', async ({ page }) => {
+    await openFilling(page, `${GRID}\n  click N11 href "#followed"`);
+    const link = await box(page, '.mermaid-lightbox-inner svg a .node, .mermaid-lightbox-inner a');
+    const on = { x: link.x + link.width / 2, y: link.y + link.height / 2 };
+    await dragBy(page, on, 6, 0);
+    await expect(inner(page)).not.toHaveClass(/mermaid-lightbox-panning/);
+    await page.mouse.up();
+    await expect.poll(() => page.evaluate(() => location.hash)).toBe('#followed');
+  });
+
+  /** Six boxes, one above the other: as tall as the view and narrower than the buttons need. */
+  const TALL_FLOWCHART = `flowchart TD
+  ${[1, 2, 3, 4, 5, 6].map((i) => `N${i}[Step ${i}]`).join(' --> ')}`;
+
+  /** The top of the buttons once they have risen in. */
+  const buttonsTop = async (page: Page) => {
+    await group(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    return (await box(page, '.mermaid-lightbox-zoom')).y;
+  };
+
+  test('opens a tall diagram clear of the buttons', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await openZoomed(page, TALL_FLOWCHART);
+    const top = await buttonsTop(page);
+    const copy = await copyBox(page);
+    expect(copy.y + copy.height).toBeLessThanOrEqual(top);
+    // It takes the space there is, and there is nothing to scroll.
+    expect(copy.y + copy.height).toBeGreaterThan(top - 30);
+    await expect(inner(page)).not.toHaveClass(/mermaid-lightbox-pannable/);
+    await expect(button(page, 'Fit to view')).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  test('without zoom a tall diagram takes the whole height', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await addDiagrams(page, [TALL_FLOWCHART]);
+    await enhance(page);
+    await page.locator('.mermaid-enlarge').click();
+    // The window, less the padding of the dialog (48) and the panel (24), the
+    // close button (36) and the gap under it (4).
+    expect((await copyBox(page)).height).toBeCloseTo(608, 0);
+    await expect(inner(page)).toHaveCSS('padding-bottom', '0px');
+  });
+
+  test('scrolls the end of a zoomed diagram clear of the buttons on a phone', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openZoomed(page, TALL_FLOWCHART);
+    const opening = await copyWidth(page);
+    await button(page, 'Zoom in').click();
+    await button(page, 'Zoom in').click();
+    await expectWidth(page, opening * 1.25 ** 2);
+    await inner(page).evaluate((el) => el.scrollTo(0, el.scrollHeight));
+    expect((await scrolled(page)).top).toBeGreaterThan(0);
+    const copy = await copyBox(page);
+    expect(copy.y + copy.height).toBeLessThanOrEqual(await buttonsTop(page));
+  });
+
+  test('the arrow, page, Home and End keys scroll a zoomed diagram', async ({ page }) => {
+    const { width } = await openFilling(page);
+    await dialog(page).getByRole('button', { name: 'Close enlarged diagram' }).focus();
+    await page.keyboard.press('+');
+    await expectWidth(page, width * 1.25);
+    await page.keyboard.press('+');
+    await expectWidth(page, width * 1.25 ** 2);
+    const before = await scrolled(page);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowDown');
+    // At once: were it smooth, it would not have got there yet.
+    const after = await scrolled(page);
+    expect(Math.abs(after.left - before.left - 40)).toBeLessThanOrEqual(1);
+    expect(Math.abs(after.top - before.top - 40)).toBeLessThanOrEqual(1);
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowUp');
+    const back = await scrolled(page);
+    expect(Math.abs(back.left - before.left)).toBeLessThanOrEqual(1);
+    expect(Math.abs(back.top - before.top)).toBeLessThanOrEqual(1);
+
+    const bottom = await inner(page).evaluate((el) => el.scrollHeight - el.clientHeight);
+    await page.keyboard.press('End');
+    expect(Math.abs((await scrolled(page)).top - bottom)).toBeLessThanOrEqual(1);
+    await page.keyboard.press('Home');
+    expect((await scrolled(page)).top).toBe(0);
+    const page90 = await inner(page).evaluate((el) => el.clientHeight * 0.9);
+    await page.keyboard.press('PageDown');
+    expect(Math.abs((await scrolled(page)).top - Math.min(bottom, page90))).toBeLessThanOrEqual(1);
+    await page.keyboard.press('PageUp');
+    expect((await scrolled(page)).top).toBe(0);
+  });
+
+  test('the scroll keys are left alone with nowhere to go, or with a modifier', async ({
+    page,
+  }) => {
+    /** Whether the dialog keeps `key` from the browser. */
+    const takes = (key: string, modifiers: Record<string, boolean> = {}) =>
+      dialog(page).evaluate(
+        (el, init) =>
+          !el.dispatchEvent(
+            new KeyboardEvent('keydown', { ...init, bubbles: true, cancelable: true }),
+          ),
+        { key, ...modifiers },
+      );
+    await openPannable(page);
+    const before = await scrolled(page);
+    for (const modifier of ['ctrlKey', 'metaKey', 'altKey']) {
+      expect(await takes('ArrowRight', { [modifier]: true }), modifier).toBe(false);
+    }
+    expect(await scrolled(page)).toEqual(before);
+    expect(await takes('Home')).toBe(true);
+    expect(await takes('Home')).toBe(false);
+    await button(page, 'Fit to view').click();
+    await expect(inner(page)).not.toHaveClass(/mermaid-lightbox-pannable/);
+    expect(await takes('ArrowRight')).toBe(false);
+  });
+
+  /** The name above a button, as it is now. */
+  const chip = (page: Page, name: string) =>
+    button(page, name).evaluate((el) => {
+      const { content, opacity, transitionDuration } = getComputedStyle(el, '::after');
+      // Some engines give the function and not what it comes to.
+      const text = content.replace('attr(aria-label)', `"${el.getAttribute('aria-label')}"`);
+      return { text, opacity: Number(opacity), transitionDuration };
+    });
+
+  test('names a button above it on hover and keyboard focus', async ({ page }) => {
+    await openZoomed(page);
+    expect(await chip(page, 'Zoom in')).toMatchObject({ text: '"Zoom in"', opacity: 0 });
+    await button(page, 'Zoom in').hover();
+    await expect.poll(async () => (await chip(page, 'Zoom in')).opacity).toBe(1);
+    // A dimmed one too, and one at a time.
+    await expect(button(page, 'Fit to view')).toHaveAttribute('aria-disabled', 'true');
+    await button(page, 'Fit to view').hover();
+    await expect.poll(async () => (await chip(page, 'Fit to view')).opacity).toBe(1);
+    expect((await chip(page, 'Fit to view')).text).toBe('"Fit to view"');
+    await expect.poll(async () => (await chip(page, 'Zoom in')).opacity).toBe(0);
+    await page.mouse.move(6, 6);
+    await expect.poll(async () => (await chip(page, 'Fit to view')).opacity).toBe(0);
+    await dialog(page).getByRole('button', { name: 'Close enlarged diagram' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(button(page, 'Zoom out')).toBeFocused();
+    await expect.poll(async () => (await chip(page, 'Zoom out')).opacity).toBe(1);
+  });
+
+  test('the names appear at once with reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openZoomed(page);
+    expect((await chip(page, 'Zoom in')).transitionDuration).toBe('0s');
+  });
+
+  test('shows no names without tooltips', async ({ page }) => {
+    await addDiagrams(page, [FLOWCHART]);
+    await enhanceWithZoom(page, { tooltips: false });
+    await page.locator('.mermaid-enlarge').click();
+    await button(page, 'Zoom in').hover();
+    expect((await chip(page, 'Zoom in')).text).toBe('none');
+    await expect(button(page, 'Zoom in')).toHaveAttribute('title', 'Zoom in');
+  });
+
+  test.describe('HTML', () => {
+    /** Open a table that is wider than a phone, with zoom on. */
+    async function openTable(page: Page) {
+      await page.evaluate(() => {
+        const globals = window as unknown as {
+          MermaidLightbox: { enhanceLightbox(options: object): unknown };
+          MermaidLightboxZoom: { zoom(): unknown };
+          tables?: unknown;
+        };
+        const cells = Array.from({ length: 8 }, (_, i) => `<td>Column ${i}</td>`).join('');
+        document.getElementById('main')!.innerHTML =
+          `<table class="wide" aria-label="Prices" style="white-space: nowrap; border-spacing: 12px">${`<tr>${cells}</tr>`.repeat(6)}</table>`;
+        globals.tables = globals.MermaidLightbox.enhanceLightbox({
+          selector: 'table.wide',
+          zoom: globals.MermaidLightboxZoom.zoom(),
+        });
+      });
+      await page.getByRole('button', { name: 'Enlarge: Prices' }).click();
+      await expect(group(page)).toBeVisible();
+    }
+    /** What a cell's text takes up, which a larger box alone would not change. */
+    const textBox = (page: Page) =>
+      page
+        .locator('.mermaid-lightbox-inner td')
+        .first()
+        .evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const { width, height } = range.getBoundingClientRect();
+          return { width, height };
+        });
+    const cellBox = (page: Page) => box(page, '.mermaid-lightbox-inner td');
+
+    test('zooming in makes the cells and their text larger', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await openTable(page);
+      const cell = await cellBox(page);
+      const text = await textBox(page);
+      const { width } = await copyBox(page);
+      await button(page, 'Zoom in').click();
+      await expectWidth(page, width * 1.25);
+      const larger = await cellBox(page);
+      expect(larger.width / cell.width).toBeCloseTo(1.25, 1);
+      expect(larger.height / cell.height).toBeCloseTo(1.25, 1);
+      const largerText = await textBox(page);
+      expect(largerText.width / text.width).toBeCloseTo(1.25, 1);
+      expect(largerText.height / text.height).toBeGreaterThan(1.15);
+      await button(page, 'Fit to view').click();
+      await expectWidth(page, width);
+      expect(await cellBox(page)).toEqual(cell);
+    });
+
+    test('fit brings all of it into view on a phone', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await openTable(page);
+      const right = async () => {
+        const table = await copyBox(page);
+        const view = await box(page, '.mermaid-lightbox-inner');
+        return table.x + table.width - (view.x + view.width);
+      };
+      expect(await right()).toBeGreaterThan(50);
+      await button(page, 'Fit to view').click();
+      await expect.poll(right).toBeLessThanOrEqual(1);
+      await expect(inner(page)).not.toHaveClass(/mermaid-lightbox-pannable/);
+    });
+
+    test('Ctrl + wheel zooms at the pointer, and closing forgets it', async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await openTable(page);
+      const opening = await copyBox(page);
+      await inner(page).evaluate((el) => el.scrollTo(80, 0));
+      // Across only: there is no room to scroll down in.
+      const at = await pointIn(page, 0.6, 0.5);
+      const before = await fractionAt(page, at);
+      await page.mouse.move(at.x, at.y);
+      await page.keyboard.down('Control');
+      for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -100);
+      await page.keyboard.up('Control');
+      await expectWidth(page, opening.width * Math.exp(0.9));
+      const after = await fractionAt(page, at);
+      expect(Math.abs(after.fx - before.fx)).toBeLessThan(0.005);
+
+      await page.keyboard.press('Escape');
+      await expect(dialog(page)).toBeHidden();
+      await page.getByRole('button', { name: 'Enlarge: Prices' }).click();
+      expect(await copyBox(page)).toEqual(opening);
+    });
+  });
+
   test('double-click goes to twice fit at the pointer, and back', async ({ page }) => {
     const { width } = await openFilling(page);
     const at = await pointIn(page, 0.7, 0.35);
@@ -637,7 +902,7 @@ test.describe('zoom', () => {
       const globals = window as unknown as { furthest: number };
       globals.furthest = 0;
       el.addEventListener('scroll', () => {
-        globals.furthest = Math.max(globals.furthest, el.scrollLeft);
+        globals.furthest = Math.max(globals.furthest, Math.abs(el.scrollLeft));
       });
     });
   const furthest = (page: Page) =>
@@ -651,6 +916,19 @@ test.describe('zoom', () => {
     await page.locator('.mermaid-enlarge').click();
     await expect.poll(() => furthest(page)).toBeGreaterThan(40);
     await expect.poll(async () => (await scrolled(page)).left).toBe(0);
+    expect(await furthest(page)).toBeLessThanOrEqual(48);
+  });
+
+  test('nudges the other way on a page that reads right to left', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => (document.documentElement.dir = 'rtl'));
+    await addDiagrams(page, [WIDE_FLOWCHART]);
+    await enhanceWithZoom(page);
+    // Scrolling to the left is negative there, and a scroll to the right does nothing.
+    await watchScroll(page);
+    await page.locator('.mermaid-enlarge').click();
+    await expect.poll(() => furthest(page)).toBeGreaterThan(40);
+    await expect.poll(async () => Math.abs((await scrolled(page)).left)).toBe(0);
     expect(await furthest(page)).toBeLessThanOrEqual(48);
   });
 
@@ -726,31 +1004,37 @@ test.describe('zoom', () => {
     expect(Math.max(...seen)).toBe(0);
   });
 
-  test("Safari's gesture events zoom", async ({ page }) => {
-    const { width } = await openFilling(page);
-    const at = await pointIn(page, 0.7, 0.35);
-    const before = await fractionAt(page, at);
-    // No test engine makes these, so they are made by hand.
-    const gesture = (type: string, scale?: number) =>
-      inner(page).evaluate(
-        (el, { type, scale, x, y }) => {
-          const event = new Event(type, { bubbles: true, cancelable: true });
-          el.dispatchEvent(Object.assign(event, { scale, clientX: x, clientY: y }));
-          return event.defaultPrevented;
-        },
-        { type, scale, ...at },
-      );
-    expect(await gesture('gesturestart', 1)).toBe(true);
-    expect(await gesture('gesturechange', 1.5)).toBe(true);
-    await expectWidth(page, width * 1.5);
-    // One without a scale is ignored.
-    await gesture('gesturechange');
-    await expectWidth(page, width * 1.5);
-    expect(await gesture('gestureend', 1.5)).toBe(true);
-    await expectSameFraction(page, at, before, 0.005);
-    await gesture('gesturechange', 3);
-    await expectWidth(page, width * 1.5);
-  });
+  for (const [over, selector] of [
+    ['content', '.mermaid-lightbox-inner'],
+    ['buttons', '.mermaid-lightbox-zoom'],
+    ['backdrop', 'dialog.mermaid-lightbox'],
+  ] as const) {
+    test(`Safari's gesture events zoom from over the ${over}`, async ({ page }) => {
+      const { width } = await openFilling(page);
+      const at = await pointIn(page, 0.7, 0.35);
+      const before = await fractionAt(page, at);
+      // No test engine makes these, so they are made by hand.
+      const gesture = (type: string, scale?: number) =>
+        page.locator(selector).evaluate(
+          (el, { type, scale, x, y }) => {
+            const event = new Event(type, { bubbles: true, cancelable: true });
+            el.dispatchEvent(Object.assign(event, { scale, clientX: x, clientY: y }));
+            return event.defaultPrevented;
+          },
+          { type, scale, ...at },
+        );
+      expect(await gesture('gesturestart', 1)).toBe(true);
+      expect(await gesture('gesturechange', 1.5)).toBe(true);
+      await expectWidth(page, width * 1.5);
+      // One without a scale is ignored.
+      await gesture('gesturechange');
+      await expectWidth(page, width * 1.5);
+      expect(await gesture('gestureend', 1.5)).toBe(true);
+      await expectSameFraction(page, at, before, 0.005);
+      await gesture('gesturechange', 3);
+      await expectWidth(page, width * 1.5);
+    });
+  }
 
   test('an image stops at its natural size', async ({ page }) => {
     await page.evaluate(async () => {

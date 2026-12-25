@@ -3,8 +3,9 @@
  *
  * The buttons that zoom() adds to the enlarged view. Load it after style.css.
  * They take the panel's colours, the other way round, so they follow the same
- * custom properties.
+ * custom properties. The build puts the tooltip's rules in the same file.
  */
+@import './tooltip.css';
 
 /* Fill the dialog rather than shrink to the diagram, so the buttons stay where
    they are while the diagram changes size. */
@@ -15,8 +16,12 @@
 }
 
 /* A drag moves the content, so it can't select it, and two fingers zoom it, not
-   the page. The edges in `data-more` have more beyond them, and fade out. */
+   the page. The edges in `data-more` have more beyond them, and fade out. The
+   space is the height of the buttons, which zoom() measures, so that they never
+   cover the end of the content. */
 .mermaid-lightbox-zoomable .mermaid-lightbox-inner {
+  padding-bottom: var(--mermaid-lightbox-zoom-space, 0);
+  scroll-padding-bottom: var(--mermaid-lightbox-zoom-space, 0);
   --mermaid-lightbox-fade-left: 0px;
   --mermaid-lightbox-fade-right: 0px;
   --mermaid-lightbox-fade-top: 0px;
@@ -39,6 +44,11 @@
     );
   mask-composite: intersect;
 }
+/* WebKit takes a zoomed table to be wider than it is, and leaves space for that.
+   `:where()`, so that the page's own rule wins. */
+:where(.mermaid-lightbox-zoomable .mermaid-lightbox-inner > *) {
+  min-width: 0;
+}
 .mermaid-lightbox-inner[data-more~='left'] {
   --mermaid-lightbox-fade-left: 3rem;
 }
@@ -60,6 +70,14 @@
 
 /* Centred with margins, which leaves `transform` to the animation. */
 .mermaid-lightbox-zoom {
+  --mermaid-lightbox-zoom-bg: color-mix(
+    in oklab,
+    var(--mermaid-lightbox-text, CanvasText) 92%,
+    transparent
+  );
+  /* The buttons' names clear the pill's own padding by 0.5rem. */
+  --mermaid-lightbox-tip-bg: var(--mermaid-lightbox-zoom-bg);
+  --mermaid-lightbox-tip-gap: 0.75rem;
   position: absolute;
   inset-inline: 0;
   bottom: 1.75rem;
@@ -70,13 +88,14 @@
   margin-inline: auto;
   padding: 0.25rem;
   border-radius: 999px;
-  background: color-mix(in oklab, var(--mermaid-lightbox-text, CanvasText) 92%, transparent);
+  background: var(--mermaid-lightbox-zoom-bg);
   color: var(--mermaid-lightbox-bg, Canvas);
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.24);
 }
 .mermaid-lightbox-zoom[hidden] {
   display: none;
 }
+/* Two quick taps are two steps, not a double-tap that zooms the page. */
 .mermaid-lightbox-zoom > button {
   display: inline-flex;
   flex: none;
@@ -91,7 +110,9 @@
   border-radius: 50%;
   background: transparent;
   color: inherit;
+  font: inherit;
   cursor: pointer;
+  touch-action: manipulation;
 }
 .mermaid-lightbox-zoom > button:hover {
   background: color-mix(in oklab, currentColor 18%, transparent);
