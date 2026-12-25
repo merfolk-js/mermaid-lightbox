@@ -14,6 +14,7 @@ const COPIES = [
   ['demo/index.html', 'index.html'],
   ['demo/vue.html', 'vue.html'],
   ['demo/demo.css', 'demo.css'],
+  ['demo/load-error.js', 'load-error.js'],
   ['demo/landscape.svg', 'landscape.svg'],
   // Link previews, icons and crawler files: the share card, the merfolk-js favicon set, and
   // robots.txt and the sitemap, which only work at the site root.

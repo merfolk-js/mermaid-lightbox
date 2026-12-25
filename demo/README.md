@@ -24,6 +24,11 @@ Vue from `node_modules/`. The pages are copied unchanged; their `../dist/` and
 
 A page that loads a new file needs that file added to `scripts/build-demo.mjs`.
 
+Mermaid loads each diagram type from its own file. If one of those requests fails, as it can
+while a deploy is replacing the files, Mermaid draws "Syntax error in text" and the browser keeps
+the failed import until the page reloads. Both pages draw through `runMermaid()` in
+`load-error.js`, which puts "Couldn't load part of Mermaid" and a reload button there instead.
+
 Beside the pages are the files for link previews and crawlers: `og-card.png`, the 1200×630 share
 card both pages link in `og:image` (drawn with merfolk-js/brand's card layout); the merfolk-js
 favicon set; and `robots.txt` and `sitemap.xml`. A new page needs its address added to

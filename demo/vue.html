@@ -79,6 +79,7 @@
 
     <script type="module">
       import { enhanceMermaid } from '../dist/mermaid-lightbox.js';
+      import { runMermaid } from './load-error.js';
       import {
         createApp,
         onMounted,
@@ -124,7 +125,7 @@
           const draw = async () => {
             el.value.removeAttribute('data-processed');
             el.value.textContent = props.source;
-            await mermaid.run({ nodes: [el.value] });
+            await runMermaid(mermaid, { nodes: [el.value] });
           };
           onMounted(draw);
           watch(() => props.source, draw);
