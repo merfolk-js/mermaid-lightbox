@@ -1,0 +1,278 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { type LightboxHandle, enhanceMermaid } from '../src/index';
+import { type ZoomOptions, zoom } from '../src/zoom';
+
+const diagram = (id: string) =>
+  `<pre class="mermaid" id="${id}"><svg id="svg-${id}" aria-roledescription="flowchart-v2" viewBox="0 0 100 50"></svg></pre>`;
+
+let handle: LightboxHandle;
+
+/** With no layout there is no space to fit into, so the diagram opens at 0.75: 75px wide. */
+function setup(options?: ZoomOptions) {
+  document.body.innerHTML = diagram('first') + diagram('second');
+  handle = enhanceMermaid({ zoom: zoom(options) });
+}
+
+const $ = <T extends Element = HTMLElement>(selector: string) =>
+  handle.dialog.querySelector<T>(selector)!;
+const open = (id = 'first') => handle.open(document.getElementById(id)!);
+const width = () => parseFloat($<SVGSVGElement>('.mermaid-lightbox-inner svg').style.width);
+const group = () => $('.mermaid-lightbox-zoom');
+const button = (name: 'in' | 'out' | 'fit') => $(`.mermaid-lightbox-zoom-${name}`);
+const level = () => $('.mermaid-lightbox-zoom-level').textContent;
+const press = (key: string, modifiers: KeyboardEventInit = {}) => {
+  const event = new KeyboardEvent('keydown', {
+    key,
+    bubbles: true,
+    cancelable: true,
+    ...modifiers,
+  });
+  handle.dialog.dispatchEvent(event);
+  return event;
+};
+const reduceMotion = (matches: boolean) =>
+  vi.spyOn(window, 'matchMedia').mockReturnValue({ matches } as MediaQueryList);
+
+beforeEach(() => {
+  // Without a glide, a zoom is done as soon as it is asked for.
+  reduceMotion(true);
+});
+
+afterEach(() => {
+  handle?.destroy();
+  document.body.innerHTML = '';
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe('zoom: the buttons', () => {
+  it('adds a named group of buttons after the content', () => {
+    setup();
+    expect($('.mermaid-lightbox-inner').nextElementSibling).toBe(group());
+    expect(group().outerHTML).toBe(
+      '<div class="mermaid-lightbox-zoom" role="group" aria-label="Zoom" hidden="">' +
+        '<button type="button" class="mermaid-lightbox-zoom-out" aria-label="Zoom out" title="Zoom out"></button>' +
+        '<button type="button" class="mermaid-lightbox-zoom-fit" aria-label="Fit to view" title="Fit to view"></button>' +
+        '<button type="button" class="mermaid-lightbox-zoom-in" aria-label="Zoom in" title="Zoom in"></button>' +
+        '<span class="mermaid-lightbox-zoom-level" aria-live="polite"></span></div>',
+    );
+  });
+
+  it('takes some of the names and keeps the other defaults', () => {
+    setup({ text: { zoomIn: 'Agrandir', group: 'Zoom FR' } });
+    expect(group().getAttribute('aria-label')).toBe('Zoom FR');
+    expect(button('in').getAttribute('aria-label')).toBe('Agrandir');
+    expect(button('in').title).toBe('Agrandir');
+    expect(button('out').getAttribute('aria-label')).toBe('Zoom out');
+    expect(button('fit').getAttribute('aria-label')).toBe('Fit to view');
+  });
+
+  it('shows them while something that can be zoomed is open', async () => {
+    setup();
+    open();
+    expect(handle.dialog.classList.contains('mermaid-lightbox-zoomable')).toBe(true);
+    expect(group().hidden).toBe(false);
+    handle.close();
+    await vi.waitFor(() => expect(group().hidden).toBe(true));
+    expect(handle.dialog.classList.contains('mermaid-lightbox-zoomable')).toBe(false);
+  });
+
+  it('zooms in a step, out a step and back to fit', () => {
+    setup();
+    open();
+    expect(width()).toBe(75);
+    button('in').click();
+    expect(width()).toBeCloseTo(93.75);
+    button('in').click();
+    expect(width()).toBeCloseTo(117.1875);
+    button('out').click();
+    expect(width()).toBeCloseTo(93.75);
+    expect(parseFloat($<SVGSVGElement>('.mermaid-lightbox-inner svg').style.height)).toBeCloseTo(
+      46.875,
+    );
+    button('fit').click();
+    expect(width()).toBe(75);
+  });
+
+  it('dims a button with nothing to do, and never disables it', () => {
+    setup({ max: 1.5 });
+    open();
+    const dimmed = () =>
+      (['out', 'fit', 'in'] as const).filter(
+        (name) => button(name).getAttribute('aria-disabled') === 'true',
+      );
+    expect(dimmed()).toEqual(['out', 'fit']);
+    button('in').click();
+    expect(dimmed()).toEqual([]);
+    for (let i = 0; i < 5; i++) button('in').click();
+    expect(width()).toBe(150);
+    expect(dimmed()).toEqual(['in']);
+    button('in').click();
+    expect(width()).toBe(150);
+    expect(handle.dialog.querySelector('[disabled]')).toBeNull();
+  });
+});
+
+describe('zoom: the keys', () => {
+  it('zooms with +, =, - and 0', () => {
+    setup();
+    open();
+    expect(press('+').defaultPrevented).toBe(true);
+    expect(width()).toBeCloseTo(93.75);
+    expect(press('=').defaultPrevented).toBe(true);
+    expect(width()).toBeCloseTo(117.1875);
+    expect(press('-').defaultPrevented).toBe(true);
+    expect(width()).toBeCloseTo(93.75);
+    expect(press('0').defaultPrevented).toBe(true);
+    expect(width()).toBe(75);
+  });
+
+  it.each(['ctrlKey', 'metaKey', 'altKey'])('leaves keys with %s to the browser', (modifier) => {
+    setup();
+    open();
+    for (const key of ['+', '=', '-', '0']) {
+      expect(press(key, { [modifier]: true }).defaultPrevented).toBe(false);
+    }
+    expect(width()).toBe(75);
+  });
+
+  it('leaves other keys alone', () => {
+    setup();
+    open();
+    expect(press('a').defaultPrevented).toBe(false);
+    expect(width()).toBe(75);
+  });
+});
+
+describe('zoom: sessions', () => {
+  it('opens the next diagram at its own opening size', () => {
+    setup();
+    open();
+    button('in').click();
+    // Reopened before the browser fires `close`, which then belongs to the opening before.
+    handle.close();
+    open('second');
+    expect(width()).toBe(75);
+  });
+
+  it("keeps the reader's scale when the window is resized", () => {
+    setup();
+    open();
+    button('in').click();
+    window.dispatchEvent(new Event('resize'));
+    expect(width()).toBeCloseTo(93.75);
+  });
+
+  it('says the level once a zoom has settled, and forgets it on close', async () => {
+    vi.useFakeTimers();
+    setup();
+    open();
+    button('in').click();
+    vi.advanceTimersByTime(399);
+    expect(level()).toBe('');
+    vi.advanceTimersByTime(1);
+    expect(level()).toBe('94%');
+    handle.close();
+    await vi.runAllTimersAsync();
+    expect(level()).toBe('');
+  });
+
+  it('says nothing about a zoom that closing cut short', async () => {
+    vi.useFakeTimers();
+    setup();
+    open();
+    button('in').click();
+    handle.close();
+    open('second');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(level()).toBe('');
+  });
+
+  it('says the level in the words it is given', () => {
+    vi.useFakeTimers();
+    setup({ text: { level: (percent) => `Zoom : ${percent} %` } });
+    open();
+    button('in').click();
+    vi.advanceTimersByTime(400);
+    expect(level()).toBe('Zoom : 94 %');
+  });
+});
+
+describe('zoom: the glide', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    reduceMotion(false);
+  });
+
+  it('eases to the new scale', () => {
+    setup();
+    open();
+    button('in').click();
+    expect(width()).toBe(75);
+    vi.advanceTimersByTime(90);
+    expect(width()).toBeGreaterThan(75);
+    expect(width()).toBeLessThan(93.75);
+    vi.advanceTimersByTime(200);
+    expect(width()).toBeCloseTo(93.75);
+  });
+
+  it('makes two steps of two quick presses', () => {
+    setup();
+    open();
+    button('in').click();
+    vi.advanceTimersByTime(50);
+    press('+');
+    vi.advanceTimersByTime(300);
+    expect(width()).toBeCloseTo(117.1875);
+  });
+
+  it('stops when the dialog shows something else', () => {
+    setup();
+    open();
+    button('in').click();
+    vi.advanceTimersByTime(50);
+    handle.close();
+    open('second');
+    vi.advanceTimersByTime(300);
+    expect(width()).toBe(75);
+  });
+
+  it('goes straight to its end when the window is resized', () => {
+    setup();
+    open();
+    button('in').click();
+    vi.advanceTimersByTime(50);
+    window.dispatchEvent(new Event('resize'));
+    expect(width()).toBeCloseTo(93.75);
+    vi.advanceTimersByTime(300);
+    expect(width()).toBeCloseTo(93.75);
+  });
+});
+
+describe('zoom: the files', () => {
+  const src = 'src/';
+  const imports = (file: string) =>
+    [
+      ...readFileSync(src + file, 'utf8').matchAll(/^(?:import|export)\s[^;]*?from\s+'([^']+)'/gm),
+    ].map(([statement, from]) => ({ from, typeOnly: /^(import|export) type\b/.test(statement) }));
+
+  it('keeps zoom out of the core, and the core out of zoom', () => {
+    const files = readdirSync(src).filter((file) => file.endsWith('.ts'));
+    expect(files).toContain('zoom.ts');
+    for (const file of files) {
+      if (file === 'zoom.ts') continue;
+      expect(
+        imports(file).filter(({ from }) => /^\.\/zoom(-scale)?$/.test(from!)),
+        file,
+      ).toEqual([]);
+    }
+    for (const file of ['zoom.ts', 'zoom-scale.ts']) {
+      const values = imports(file).filter(({ typeOnly }) => !typeOnly);
+      expect(
+        values.map(({ from }) => from),
+        file,
+      ).toEqual(file === 'zoom.ts' ? ['./zoom-scale'] : []);
+    }
+  });
+});

@@ -1,6 +1,8 @@
 import { copyFileSync } from 'node:fs';
 
-copyFileSync(
-  new URL('../src/style.css', import.meta.url),
-  new URL('../dist/style.css', import.meta.url),
-);
+for (const file of ['style.css', 'zoom.css']) {
+  copyFileSync(
+    new URL(`../src/${file}`, import.meta.url),
+    new URL(`../dist/${file}`, import.meta.url),
+  );
+}

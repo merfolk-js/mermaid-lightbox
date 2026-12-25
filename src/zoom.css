@@ -1,0 +1,131 @@
+/*
+ * mermaid-lightbox zoom
+ *
+ * The buttons that zoom() adds to the enlarged view. Load it after style.css.
+ * They take the panel's colours, the other way round, so they follow the same
+ * custom properties.
+ */
+
+/* Fill the dialog rather than shrink to the diagram, so the buttons stay where
+   they are while the diagram changes size. */
+.mermaid-lightbox-zoomable .mermaid-lightbox-panel {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+/* Centred with margins, which leaves `transform` to the animation. */
+.mermaid-lightbox-zoom {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 1.75rem;
+  display: flex;
+  gap: 0.125rem;
+  box-sizing: border-box;
+  width: fit-content;
+  margin-inline: auto;
+  padding: 0.25rem;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--mermaid-lightbox-text, CanvasText) 92%, transparent);
+  color: var(--mermaid-lightbox-bg, Canvas);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.24);
+}
+.mermaid-lightbox-zoom[hidden] {
+  display: none;
+}
+.mermaid-lightbox-zoom > button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.mermaid-lightbox-zoom > button:hover {
+  background: color-mix(in oklab, currentColor 18%, transparent);
+}
+.mermaid-lightbox-zoom > button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+.mermaid-lightbox-zoom > button[aria-disabled='true'] {
+  background: transparent;
+  opacity: 0.32;
+  cursor: default;
+}
+
+/* Masks filled with the text colour, like the icons in style.css. */
+.mermaid-lightbox-zoom > button::before {
+  content: '';
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  background-color: currentColor;
+}
+.mermaid-lightbox-zoom > .mermaid-lightbox-zoom-out::before {
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+.mermaid-lightbox-zoom > .mermaid-lightbox-zoom-fit::before {
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M9 8h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+.mermaid-lightbox-zoom > .mermaid-lightbox-zoom-in::before {
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+/* For screen readers only. `display: none` would silence it. */
+.mermaid-lightbox-zoom-level {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 639px) {
+  .mermaid-lightbox-zoom > button {
+    width: 3rem;
+    height: 3rem;
+  }
+  .mermaid-lightbox-zoom > button::before {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+}
+
+/* High contrast modes replace the colours, so paint the icons with the system
+   button text colour, and draw the edge that the background no longer shows. */
+@media (forced-colors: active) {
+  .mermaid-lightbox-zoom {
+    border: 1px solid ButtonText;
+  }
+  .mermaid-lightbox-zoom > button::before {
+    forced-color-adjust: none;
+    background-color: ButtonText;
+  }
+}
+
+/* Rise in when the dialog opens. */
+@media (prefers-reduced-motion: no-preference) {
+  .mermaid-lightbox-zoom {
+    animation: mermaid-lightbox-zoom-rise 0.5s 0.25s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  }
+}
+@keyframes mermaid-lightbox-zoom-rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.625rem);
+  }
+}

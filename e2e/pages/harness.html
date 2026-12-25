@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>mermaid-lightbox test page</title>
     <link rel="stylesheet" href="/dist/style.css" />
+    <link rel="stylesheet" href="/dist/zoom.css" />
     <style>
       body {
         margin: 2rem;
@@ -21,6 +22,8 @@
       document.write(`<script src="/node_modules/mermaid-${major}/dist/mermaid.min.js"><\/script>`);
     </script>
     <script src="/dist/mermaid-lightbox.iife.js"></script>
+    <!-- Does nothing until a test passes `zoom()` in. -->
+    <script src="/dist/zoom.iife.js"></script>
     <script>
       mermaid.initialize({ startOnLoad: false });
     </script>
