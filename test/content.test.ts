@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   type ContentLightboxHandle,
   type ContentOptions,
@@ -136,6 +136,16 @@ describe('enhanceLightbox', () => {
     click($('.mermaid-enlarge'));
     expect(images.dialog.open).toBe(true);
     expect(generic.dialog.open).toBe(false);
+  });
+
+  it('gives zoom the dialog, and sizes the copy at the scale it returns', () => {
+    const zoom = vi.fn(() => () => 2);
+    const handle = setup('<div class="box"></div>', { selector: '.box', zoom });
+    click($('.mermaid-enlarge'));
+    expect(zoom).toHaveBeenCalledExactlyOnceWith(handle.dialog);
+    const copy = handle.dialog.querySelector<HTMLElement>('.box')!;
+    expect(copy.style.width).toBe('1800px');
+    expect(copy.style.height).toBe('600px');
   });
 
   it('unwraps everything on destroy', () => {

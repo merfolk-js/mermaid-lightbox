@@ -1,12 +1,25 @@
 import { type ScaleLimits, type Size, lightboxScale } from './scale';
 
-/** What the dialog shows, and how to name and size it. */
-interface LightboxContent {
+/** What the dialog is showing, as an add-on sees it. */
+export interface LightboxShown {
   /** The element to show: a copy, never the one on the page. */
   node: HTMLElement | SVGElement;
   /** Its size at a scale of 1. */
   natural: Size;
   limits: ScaleLimits;
+}
+
+/**
+ * An add-on to the enlarged view, such as `zoom()` from the `/zoom` entry.
+ * Called once with the dialog; returns a function the dialog calls each time
+ * it sizes its content, which returns the scale to show it at.
+ */
+export type LightboxZoom = (
+  dialog: HTMLDialogElement,
+) => (shown: LightboxShown, available: Size, scale: number) => number;
+
+/** What the dialog shows, and how to name and size it. */
+interface LightboxContent extends LightboxShown {
   /** Accessible name of the dialog. */
   name: string;
   /** Accessible name of the close button. */
@@ -43,6 +56,7 @@ export function createLightbox(
   doc: Document,
   closeOn: readonly string[],
   closeName: string,
+  zoom?: LightboxZoom,
 ): Lightbox {
   const dialog = doc.createElement('dialog');
   dialog.className = 'mermaid-lightbox';
@@ -61,6 +75,7 @@ export function createLightbox(
   panel.append(closeButton, inner);
   dialog.append(panel);
   doc.body.append(dialog);
+  const zoomed = zoom?.(dialog);
 
   // The control that opened the dialog; focus returns to it on close.
   let opener: HTMLElement | null = null;
@@ -86,7 +101,8 @@ export function createLightbox(
         closeButton.offsetHeight -
         px(panelStyle.rowGap),
     };
-    const scale = lightboxScale(natural, available, limits);
+    const fit = lightboxScale(natural, available, limits);
+    const scale = zoomed ? zoomed(shown, available, fit) : fit;
     node.style.width = `${natural.width * scale}px`;
     node.style.height = `${natural.height * scale}px`;
     node.style.maxWidth = 'none';

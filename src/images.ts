@@ -1,5 +1,6 @@
 import { enhanceWith } from './content';
 import type { ContentLightboxHandle } from './content';
+import type { LightboxZoom } from './lightbox';
 import type { Size } from './scale';
 
 export interface ImageText {
@@ -49,6 +50,8 @@ export interface ImageOptions {
   maxScale?: number;
   /** Replacement text for accessible names, for example to translate them. */
   text?: Partial<ImageText>;
+  /** Lets the dialog zoom: `zoom()` from the `/zoom` entry. */
+  zoom?: LightboxZoom;
 }
 
 export type ImageLightboxHandle = ContentLightboxHandle<HTMLImageElement>;

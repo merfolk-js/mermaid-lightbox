@@ -4,6 +4,7 @@ export { enhanceLightbox } from './content';
 export type { ContentLightboxHandle, ContentOptions, ContentText } from './content';
 export { enhanceImages } from './images';
 export type { ImageLightboxHandle, ImageOptions, ImageText } from './images';
+export type { LightboxShown, LightboxZoom } from './lightbox';
 export { cloneForLightbox, copyWithUniqueIds } from './clone';
 export { diagramLabel } from './labels';
 export { MAX_SCALE, MIN_SCALE, lightboxScale, naturalSize } from './scale';

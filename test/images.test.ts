@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type ImageLightboxHandle, type ImageOptions, enhanceImages } from '../src/index';
 
 let handle: ImageLightboxHandle | undefined;
@@ -151,6 +151,14 @@ describe('enhanceImages', () => {
     $('main').innerHTML = '<img src="/a.png">';
     await settle();
     expect($$('.mermaid-enlarge')).toHaveLength(1);
+  });
+
+  it('passes zoom on to the dialog', () => {
+    const zoom = vi.fn(() => () => 2);
+    const images = setup('<img src="/a.png" alt="A cat">', { zoom });
+    click($('.mermaid-enlarge'));
+    expect(zoom).toHaveBeenCalledExactlyOnceWith(images.dialog);
+    expect(dialog().querySelector('img')!.style.width).toBe('2400px');
   });
 
   it('uses replacement text', () => {
