@@ -123,6 +123,18 @@ pre.mermaid {
 }
 
 /* Hide the source until Mermaid has drawn it. */
+/* In place of a diagram whose part of Mermaid didn't load (load-error.js). */
+.load-error {
+  margin: 0;
+  color: var(--muted);
+  font-family: system-ui, sans-serif;
+  white-space: normal;
+}
+
+.load-error button {
+  font: inherit;
+}
+
 pre.mermaid:not([data-processed]) {
   visibility: hidden;
 }

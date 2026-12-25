@@ -6,6 +6,7 @@
 - The README names the maintainer and how to support the work, and the package lists its author’s GitHub profile and `funding` links to GitHub Sponsors and Ko-fi.
 - The demo pages use Mermaid 13 by default and take `?mermaid=12`.
 - On the demo page in dark mode, Mermaid 13 drew an error in place of the first diagram. The browser tests now check every demo diagram in light and dark mode.
+- On the demo pages, a diagram whose part of Mermaid fails to load now says so and offers a reload, in place of Mermaid's “Syntax error in text” graphic. A browser keeps a failed import until the page reloads.
 
 ## 0.9.1
 

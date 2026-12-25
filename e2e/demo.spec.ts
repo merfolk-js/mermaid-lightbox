@@ -70,3 +70,27 @@ for (const { path } of PAGES) {
     await expect(page.locator('#mermaid-version')).toHaveText(new RegExp(`^Mermaid ${latest}\\.`));
   });
 }
+
+// Mermaid imports each diagram type's file when it first draws one. A browser keeps a failed
+// import for the rest of the page load, so the page says so and offers the reload that clears it,
+// in place of Mermaid's "Syntax error in text" graphic.
+for (const { path, diagrams } of PAGES) {
+  test(`${path} offers a reload when part of Mermaid fails to load`, async ({
+    page,
+    mermaidMajor,
+  }) => {
+    // The pie chart's file: `pieDiagram-<hash>.mjs` in Mermaid 11 and 12, `diagram-pie.mjs` in 13.
+    const chunk = /\/(pieDiagram-[^/]*|diagram-pie)\.mjs$/;
+    await page.route(chunk, (route) => route.abort());
+    await page.goto(`${path}?mermaid=${mermaidMajor}`);
+    const hint = page.locator('pre.mermaid > .load-error');
+    await expect(hint).toHaveText("Couldn't load part of Mermaid. Reload the page");
+    await expect(page.locator('svg[aria-roledescription="error"]')).toHaveCount(0);
+    await expect(page.locator('pre.mermaid > svg')).toHaveCount(diagrams.length - 1);
+
+    await page.unroute(chunk);
+    await hint.getByRole('button', { name: 'Reload the page' }).click();
+    await expect(page.locator('pre.mermaid > svg')).toHaveCount(diagrams.length);
+    await expect(hint).toHaveCount(0);
+  });
+}
