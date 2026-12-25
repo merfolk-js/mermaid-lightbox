@@ -71,6 +71,15 @@ for (const { path } of PAGES) {
   });
 }
 
+// The demo turns zoom on, so the built zoom files have to load and work.
+for (const { path } of PAGES) {
+  test(`${path} can zoom an enlarged diagram`, async ({ page, mermaidMajor }) => {
+    await page.goto(`${path}?mermaid=${mermaidMajor}`);
+    await page.getByRole('button', { name: 'Enlarge flowchart' }).first().click();
+    await expect(dialog(page).getByRole('group', { name: 'Zoom' })).toBeVisible();
+  });
+}
+
 // Mermaid imports each diagram type's file when it first draws one. A browser keeps a failed
 // import for the rest of the page load, so the page says so and offers the reload that clears it,
 // in place of Mermaid's "Syntax error in text" graphic.

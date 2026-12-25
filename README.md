@@ -7,7 +7,8 @@ An Enlarge button and a modal dialog for [Mermaid](https://mermaid.js.org/) diag
 - **Readable sizes.** The copy is fitted to the dialog between 0.75× and 2× its natural size. A diagram that would need to be smaller scrolls instead, and on phones the dialog is full-screen.
 - **The source, one click away.** A second button shows the Mermaid source under the diagram, for pages that teach as well as show.
 - **Images and anything else, if you want them.** `enhanceImages()` gives photos and screenshots the same button and dialog, and `enhanceLightbox()` does it for any element you select, such as wide tables. Both are off unless you call them.
-- **Small.** About 5.2 KB of JavaScript and 2.5 KB of CSS, gzipped, with everything; a bundler drops `enhanceImages()` and `enhanceLightbox()` if you don’t import them. No dependencies.
+- **Zoom, if you want it.** `zoom()` adds pinch, drag, double-click and three buttons to the enlarged view. A page that doesn't import it downloads none of it. See [Zoom](#zoom).
+- **Small.** About 5.2 KB of JavaScript and 2.5 KB of CSS, gzipped, with everything but zoom; a bundler drops `enhanceImages()` and `enhanceLightbox()` if you don’t import them. Zoom adds about 3.1 KB of JavaScript and 2 KB of CSS. No dependencies.
 
 **[Try the demo](https://merfolk-mermaid-lightbox.jasonworden.com/)** or read [the post that introduces it](https://jasonworden.com/blog/introducing-mermaid-lightbox/).
 
@@ -65,10 +66,76 @@ Call `enhanceMermaid()` once, before or after Mermaid runs. It watches the page,
 | `source`             | `true`       | Give each diagram a button that shows its Mermaid source. See [Source](#source).                                              |
 | `labels`             | `{}`         | Extra diagram names, keyed by the SVG's `aria-roledescription`.                                                               |
 | `text`               | English      | `enlarge(label)`, `enlarged(label)`, `close` and `source(label)`: the accessible names, for translation.                      |
+| `zoom`               | off          | `zoom()` from the `/zoom` entry, to zoom in the dialog. See [Zoom](#zoom).                                                    |
 
 `enhanceMermaid()` returns `{ dialog, refresh(), open(diagram), close(), destroy() }`. `destroy()` removes everything the call added.
 
 The helpers are exported too: `cloneForLightbox(svg)`, `copyWithUniqueIds(el)`, `lightboxScale(natural, available, limits?)`, `naturalSize(svg)` and `diagramLabel(svg, custom?)`.
+
+## Zoom
+
+The enlarged view can zoom in and out and move around, for a diagram that is still too small to read there. It is a separate entry point, and it is off unless you import it and pass it in:
+
+```js
+import { enhanceMermaid } from "@merfolk-js/mermaid-lightbox";
+import { zoom } from "@merfolk-js/mermaid-lightbox/zoom";
+import "@merfolk-js/mermaid-lightbox/style.css";
+import "@merfolk-js/mermaid-lightbox/zoom.css";
+
+enhanceMermaid({ zoom: zoom() });
+```
+
+Without a bundler:
+
+```html
+<link rel="stylesheet" href="mermaid-lightbox/dist/style.css" />
+<link rel="stylesheet" href="mermaid-lightbox/dist/zoom.css" />
+<script src="mermaid/dist/mermaid.min.js"></script>
+<script src="mermaid-lightbox/dist/mermaid-lightbox.iife.js"></script>
+<script src="mermaid-lightbox/dist/zoom.iife.js"></script>
+<script>
+  MermaidLightbox.enhanceMermaid({ zoom: MermaidLightboxZoom.zoom() });
+</script>
+```
+
+`enhanceImages()` and `enhanceLightbox()` take the same `zoom` option. A page that doesn't import `zoom()` gets none of it: no code, styles, buttons or listeners.
+
+| Input                                     | What it does                                                         |
+| ----------------------------------------- | -------------------------------------------------------------------- |
+| Pinch on a trackpad, or Ctrl or ⌘ + wheel | Zooms at the pointer, anywhere on the panel, the buttons included.   |
+| Pinch with two fingers on the content     | Zooms, keeping the point between the fingers in place.               |
+| Double-click or double-tap                | Above fit, goes back to fit. Otherwise zooms in on that spot.        |
+| Zoom in and zoom out buttons              | One step of ×1.25.                                                   |
+| Fit button                                | Shows the whole diagram.                                             |
+| `+` or `=`, `-`, `0`                      | Zoom in, zoom out, fit.                                              |
+| Plain wheel, two-finger swipe             | Scrolls, as without zoom. It never zooms.                            |
+| Drag with the mouse, one finger on touch  | Moves the content. A drag doesn't follow a link or close the dialog. |
+| Scrollbars                                | Scroll, as without zoom.                                             |
+
+The keys do nothing while Ctrl, ⌘ or Alt is held, so the browser's own zoom still works, or while you type in an `input`, `textarea`, `select` or editable element inside the enlarged content.
+
+**With zoom on, dragging moves the content, so you can't select its text by dragging.** A click that doesn't drag still follows a link.
+
+The diagram opens at the same size as without zoom; `minScale` and `maxScale` still set it. Fit is the size at which all of it is in view, no larger than `maxScale`. You can zoom out as far as fit, or as far as `minScale` if that is smaller and above 0, and in as far as `max`. An `<img>` stops at its natural size whatever `max` is, as it would blur past it.
+
+The buttons sit in a pill at the bottom of the panel, which fills the dialog. A button with nothing left to do is dimmed. When there is nothing to zoom, as with a small image, there are no buttons and the dialog looks as it does without zoom.
+
+There are no instructions on screen. Edges with more beyond them fade out, except where scrollbars take up space and show that already. A diagram that opens larger than the view slides a little and back, once. A plain wheel over content with nothing to scroll that way makes the buttons pulse. With reduced motion nothing slides or glides, and the pulse is a ring that fades.
+
+`zoom()` takes two options:
+
+| Option | Default | What it does                                                                                             |
+| ------ | ------- | -------------------------------------------------------------------------------------------------------- |
+| `max`  | `4`     | The largest scale you can zoom to, as a multiple of the natural size. Never less than the opening scale. |
+| `text` | English | The accessible names, for translation, below.                                                            |
+
+| `text` key | Default                         | Names                                                                               |
+| ---------- | ------------------------------- | ----------------------------------------------------------------------------------- |
+| `group`    | `'Zoom'`                        | The group of buttons.                                                               |
+| `zoomIn`   | `'Zoom in'`                     | The zoom in button.                                                                 |
+| `zoomOut`  | `'Zoom out'`                    | The zoom out button.                                                                |
+| `fit`      | `'Fit to view'`                 | The fit button.                                                                     |
+| `level`    | ``(percent) => `${percent}%` `` | What a screen reader hears after a zoom: the scale as a percentage of natural size. |
 
 ## How it works
 
@@ -158,6 +225,7 @@ Each image, or the `<picture>` around it, goes in a new `<span class="mermaid-li
 | `minScale`         | `0`        | Smallest scale an image is shown at. Below it the image scrolls; `0` always fits it. |
 | `maxScale`         | `1`        | Largest scale an image is shown at. Above 1 it would blur.                           |
 | `text`             | English    | `enlarge(alt)`, `enlarged(alt)` and `close`: the accessible names, for translation.  |
+| `zoom`             | off        | `zoom()` from the `/zoom` entry, to zoom in the dialog. See [Zoom](#zoom).           |
 
 `enhanceImages()` returns `{ dialog, refresh(), open(img), close(), destroy() }`, like `enhanceMermaid()`.
 
@@ -188,7 +256,7 @@ Hooks change what the dialog shows:
 | `openOnClick` | `true`                     | Clicking the element opens the dialog too.                                                            |
 | `text`        | English                    | `enlarge(label)`, `enlarged(label)` and `close`: the accessible names, for translation.               |
 
-`root`, `closeOn` and `observe` work as they do for images. It returns `{ dialog, refresh(), open(el), close(), destroy() }`. `enhanceImages()` is `enhanceLightbox()` with image settings: its `copy` asks for the widest `srcset` candidate and its `size` is the image's natural size. When two calls match the same element, the first one to wrap it keeps it.
+`root`, `closeOn` and `observe` work as they do for images, and `zoom` as in [Zoom](#zoom). It returns `{ dialog, refresh(), open(el), close(), destroy() }`. `enhanceImages()` is `enhanceLightbox()` with image settings: its `copy` asks for the widest `srcset` candidate and its `size` is the image's natural size. When two calls match the same element, the first one to wrap it keeps it.
 
 `copyWithUniqueIds(el)`, the default `copy`, is exported for a hook that changes the copy afterwards.
 
@@ -229,7 +297,7 @@ Three packages do something similar, each for one docs framework. As of December
 | [docsify-mermaid-zoom](https://www.npmjs.com/package/docsify-mermaid-zoom) 3.0.0                             | None: pan and zoom in place, with d3.                                            | None. Its two buttons are icons with no accessible name.                                                                   |
 | [docusaurus-plugin-mermaid-pan-zoom](https://www.npmjs.com/package/docusaurus-plugin-mermaid-pan-zoom) 1.7.0 | A plain `cloneNode(true)`, so every ID in the diagram is duplicated in the page. | A `<div>` overlay with no dialog role; focus isn't moved into it or returned. Escape closes, and its buttons are labelled. |
 
-They do offer what this library doesn't: pan and zoom, and in the Docusaurus plugin, copying the source to the clipboard.
+The Docusaurus plugin also offers what this library doesn't: copying the source to the clipboard. Pan and zoom are here too, if you [turn them on](#zoom).
 
 ## Styling
 
@@ -266,6 +334,8 @@ The source opens 1.5rem below the diagram; `--mermaid-lightbox-source-gap` chang
 
 The copy in the dialog keeps the colours Mermaid drew it with. If your theme toggle redraws diagrams, pass its event in `closeOn`.
 
+`zoom.css` uses the same properties: the pill takes `--mermaid-lightbox-text` and its icons `--mermaid-lightbox-bg`, so it follows your theme.
+
 Two Mermaid settings that make enlarged flowcharts read better, as suggestions:
 
 - `flowchart.subGraphTitleMargin` adds space under subgraph titles.
@@ -284,7 +354,7 @@ Needs Node 26 and pnpm.
 | Command             | What it does                                                                                                         |
 | ------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | `pnpm test`         | Unit tests in happy-dom                                                                                              |
-| `pnpm build`        | Builds `dist/`: ES module, script-tag bundle, types and CSS                                                          |
+| `pnpm build`        | Builds `dist/`: ES modules, script-tag bundles, types and CSS                                                        |
 | `pnpm test:size`    | Checks the built files against their size budgets                                                                    |
 | `pnpm test:e2e`     | Browser tests against the built files in Chromium, Firefox and WebKit, each with Mermaid 11, 12 and 13               |
 | `pnpm bench`        | Timings in Chromium, written to `bench/results.md`                                                                   |

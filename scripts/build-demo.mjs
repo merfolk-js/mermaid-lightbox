@@ -28,6 +28,8 @@ const COPIES = [
   ].map((file) => [`demo/${file}`, file]),
   ['dist/mermaid-lightbox.js', 'dist/mermaid-lightbox.js'],
   ['dist/style.css', 'dist/style.css'],
+  ['dist/zoom.js', 'dist/zoom.js'],
+  ['dist/zoom.css', 'dist/zoom.css'],
   [
     'node_modules/vue/dist/vue.esm-browser.prod.js',
     'node_modules/vue/dist/vue.esm-browser.prod.js',

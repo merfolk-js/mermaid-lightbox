@@ -29,6 +29,7 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link rel="stylesheet" href="../dist/style.css" />
+    <link rel="stylesheet" href="../dist/zoom.css" />
     <link rel="stylesheet" href="demo.css" />
   </head>
   <body>
@@ -46,7 +47,9 @@
     <p class="lede">
       Each diagram gets an Enlarge button above its top-right corner. Click the button or the
       diagram to open it in a dialog; press Escape, click outside the panel or use the close button
-      to close it. The button beside it shows the diagram's Mermaid source.
+      to close it. In the dialog you can zoom with the buttons at the bottom, a pinch or a
+      double-click, and drag to move around. The button beside Enlarge shows the diagram's Mermaid
+      source.
     </p>
     <p>
       <a href="vue.html">The same in Vue</a>, where the diagrams re-render and the library runs with
@@ -174,15 +177,16 @@ pie title Page weight
     <script type="module">
       import mermaid from 'mermaid';
       import { enhanceImages, enhanceLightbox, enhanceMermaid } from '../dist/mermaid-lightbox.js';
+      import { zoom } from '../dist/zoom.js';
       import { runMermaid } from './load-error.js';
 
       const dark = matchMedia('(prefers-color-scheme: dark)').matches;
       mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default' });
 
       // Before `run()`, so the library reads each diagram's source before Mermaid draws over it.
-      enhanceMermaid({ selector: 'pre.mermaid' });
-      enhanceImages({ selector: '.demo-image' });
-      enhanceLightbox({ selector: '.demo-table' });
+      enhanceMermaid({ selector: 'pre.mermaid', zoom: zoom() });
+      enhanceImages({ selector: '.demo-image', zoom: zoom() });
+      enhanceLightbox({ selector: '.demo-table', zoom: zoom() });
 
       const { version } = await (await fetch(`${mermaidRoot}/package.json`)).json();
       document.getElementById('mermaid-version').textContent = `Mermaid ${version}`;
