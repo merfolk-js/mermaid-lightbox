@@ -772,6 +772,17 @@ test.describe('zoom', () => {
         });
       });
       await page.getByRole('button', { name: 'Enlarge: Prices' }).click();
+    }
+    /**
+     * Open it where HTML can be zoomed, and skip the test where it can't: the add-on zooms HTML
+     * only with standardised CSS zoom, which not every WebKit build that Playwright ships has.
+     */
+    async function openZoomableTable(page: Page) {
+      test.skip(
+        !(await page.evaluate(() => 'currentCSSZoom' in document.body)),
+        'this browser has no standardised CSS zoom',
+      );
+      await openTable(page);
       await expect(group(page)).toBeVisible();
     }
     /** What a cell's text takes up, which a larger box alone would not change. */
@@ -787,9 +798,27 @@ test.describe('zoom', () => {
         });
     const cellBox = (page: Page) => box(page, '.mermaid-lightbox-inner td');
 
+    test('opens as it does without zoom where the browser can not zoom HTML', async ({ page }) => {
+      // Take the property away, as on a browser from before standardised CSS zoom.
+      await page.addInitScript(() => {
+        delete (Element.prototype as { currentCSSZoom?: number }).currentCSSZoom;
+      });
+      await page.reload();
+      await openTable(page);
+      await expect(dialog(page)).toBeVisible();
+      await expect(group(page)).toHaveCount(0);
+      await expect(dialog(page)).not.toHaveClass(/mermaid-lightbox-zoomable/);
+      const opening = await copyBox(page);
+      await page.keyboard.press('+');
+      await page.keyboard.down('Control');
+      await page.mouse.wheel(0, -100);
+      await page.keyboard.up('Control');
+      expect(await copyBox(page)).toEqual(opening);
+    });
+
     test('zooming in makes the cells and their text larger', async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      await openTable(page);
+      await openZoomableTable(page);
       const cell = await cellBox(page);
       const text = await textBox(page);
       const { width } = await copyBox(page);
@@ -809,7 +838,7 @@ test.describe('zoom', () => {
     test('fit brings all of it into view on a phone', async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.setViewportSize({ width: 390, height: 844 });
-      await openTable(page);
+      await openZoomableTable(page);
       const right = async () => {
         const table = await copyBox(page);
         const view = await box(page, '.mermaid-lightbox-inner');
@@ -824,7 +853,7 @@ test.describe('zoom', () => {
     test('Ctrl + wheel zooms at the pointer, and closing forgets it', async ({ page }) => {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await page.setViewportSize({ width: 390, height: 844 });
-      await openTable(page);
+      await openZoomableTable(page);
       const opening = await copyBox(page);
       await inner(page).evaluate((el) => el.scrollTo(80, 0));
       // Across only: there is no room to scroll down in.

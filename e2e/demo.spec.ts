@@ -83,6 +83,10 @@ for (const { path } of PAGES) {
 test('the demo page zooms the text of its table', async ({ page, mermaidMajor }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`/demo/?mermaid=${mermaidMajor}`);
+  test.skip(
+    !(await page.evaluate(() => 'currentCSSZoom' in document.body)),
+    'this browser has no standardised CSS zoom, so the table opens as it does without zoom',
+  );
   // The diagrams push the table down as they are drawn, away from a click.
   await expect(page.locator('pre.mermaid > svg')).toHaveCount(4);
   await page.getByRole('button', { name: /^Enlarge: / }).click();
