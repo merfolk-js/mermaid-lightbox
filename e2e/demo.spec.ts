@@ -1,4 +1,4 @@
-import { dialog, expect, expectCleanCopy, test } from './helpers';
+import { dialog, expect, expectCleanCopy, MERMAID_MAJORS, test } from './helpers';
 
 // The demo imports the library and Mermaid as ES modules, the other way to load
 // them without a build step.
@@ -39,3 +39,34 @@ test('the demo page enhances every diagram in a hidden tab', async ({ page, merm
   await expect(page.locator('.mermaid-figure > .mermaid-enlarge')).toHaveCount(4);
   await expect(page.locator('.mermaid-figure[data-mermaid-lightbox-ready]')).toHaveCount(4);
 });
+
+// Mermaid draws its error message as an <svg> too, so counting drawings doesn't show that they
+// worked; each one has to be the diagram its source asks for. Both color schemes, because the
+// pages pick Mermaid's theme from it.
+const PAGES = [
+  { path: '/demo/', diagrams: [/^flowchart/, 'sequence', /^flowchart/, 'pie'] },
+  { path: '/demo/vue.html', diagrams: [/^flowchart/, 'pie'] },
+];
+for (const colorScheme of ['light', 'dark'] as const) {
+  test.describe(`in ${colorScheme} mode`, () => {
+    test.use({ colorScheme });
+    for (const { path, diagrams } of PAGES) {
+      test(`${path} draws every diagram`, async ({ page, mermaidMajor }) => {
+        await page.goto(`${path}?mermaid=${mermaidMajor}`);
+        const drawings = page.locator('pre.mermaid > svg');
+        await expect(drawings).toHaveCount(diagrams.length);
+        for (const [i, type] of diagrams.entries())
+          await expect(drawings.nth(i)).toHaveAttribute('aria-roledescription', type);
+      });
+    }
+  });
+}
+
+for (const { path } of PAGES) {
+  test(`${path} uses the latest Mermaid by default`, async ({ page, mermaidMajor }) => {
+    const latest = Math.max(...MERMAID_MAJORS);
+    test.skip(mermaidMajor !== latest, 'The address names no version, so one project is enough');
+    await page.goto(path);
+    await expect(page.locator('#mermaid-version')).toHaveText(new RegExp(`^Mermaid ${latest}\\.`));
+  });
+}
