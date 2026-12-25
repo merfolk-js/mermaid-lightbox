@@ -124,3 +124,70 @@ for (const { path, diagrams } of PAGES) {
     await expect(hint).toHaveCount(0);
   });
 }
+
+// The header's toggle overrides the system's colour scheme, for the page and for Mermaid's theme.
+for (const { path, diagrams } of PAGES) {
+  test(`${path} switches between light and dark, and keeps the choice`, async ({
+    page,
+    mermaidMajor,
+  }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto(`${path}?mermaid=${mermaidMajor}`);
+    const toDark = page.getByRole('button', { name: 'Switch to dark mode' });
+    const toLight = page.getByRole('button', { name: 'Switch to light mode' });
+    const scheme = () =>
+      page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+    /** The fill of the first diagram's first node, once every diagram is drawn. */
+    const nodeFill = async () => {
+      await expect(page.locator('pre.mermaid > svg')).toHaveCount(diagrams.length);
+      return page
+        .locator('pre.mermaid > svg')
+        .first()
+        .locator('.node :is(rect, path, polygon)')
+        .first()
+        .evaluate((el) => getComputedStyle(el).fill);
+    };
+
+    await expect(toDark).toBeVisible();
+    expect(await scheme()).toBe('light dark');
+    const light = await nodeFill();
+
+    // Each name appears only on the page that the press reloads.
+    await toDark.click();
+    await expect(toLight).toBeVisible();
+    expect(await scheme()).toBe('dark');
+    const dark = await nodeFill();
+    expect(dark).not.toBe(light);
+
+    await page.reload();
+    await expect(toLight).toBeVisible();
+    expect(await scheme()).toBe('dark');
+    expect(await nodeFill()).toBe(dark);
+
+    // A stored choice of light wins over a dark system.
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await toLight.click();
+    await expect(toDark).toBeVisible();
+    expect(await scheme()).toBe('light');
+    expect(await nodeFill()).toBe(light);
+  });
+
+  test(`${path} still switches when storage is blocked`, async ({ page, mermaidMajor }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'localStorage', {
+        get: () => {
+          throw new DOMException('Blocked', 'SecurityError');
+        },
+      });
+    });
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.goto(`${path}?mermaid=${mermaidMajor}`);
+    await expect(page.locator('pre.mermaid > svg')).toHaveCount(diagrams.length);
+    await page.getByRole('button', { name: 'Switch to light mode' }).click();
+    await expect(page.getByRole('button', { name: 'Switch to dark mode' })).toBeVisible();
+    await expect(page.locator('html')).toHaveCSS('color-scheme', 'light');
+    expect(errors).toEqual([]);
+  });
+}

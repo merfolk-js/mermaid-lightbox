@@ -73,6 +73,32 @@ code {
   text-decoration-color: var(--accent);
 }
 
+/* The light and dark toggle, drawn as one more of the header's links. */
+.color-toggle {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+  /* Its width before the page's script names it, so the header doesn't move then. */
+  min-width: 2.5rem;
+}
+
+.color-toggle:hover {
+  color: var(--text);
+}
+
+.color-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Keeps its place until the page's script has named it. */
+.color-toggle:not([aria-label]) {
+  visibility: hidden;
+}
+
 h1 {
   margin: 0 0 0.75rem;
   font-size: 2rem;

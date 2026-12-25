@@ -17,7 +17,8 @@
     // FALLBACK_LABEL is only used inside labels.ts. Changing src/ would mean a release (see
     // AGENTS.md) for no change in behaviour, so it stays exported until labels.ts next changes.
     "src/labels.ts": ["exports"],
-    // The demo pages import it from a <script type="module"> in their HTML, which knip can't see.
+    // The demo pages import these from a <script type="module"> in their HTML, which knip can't see.
     "demo/load-error.js": ["files"],
+    "demo/color-mode.js": ["files"],
   },
 }
