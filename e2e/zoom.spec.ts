@@ -809,10 +809,9 @@ test.describe('zoom', () => {
       await expect(group(page)).toHaveCount(0);
       await expect(dialog(page)).not.toHaveClass(/mermaid-lightbox-zoomable/);
       const opening = await copyBox(page);
+      // No Ctrl + wheel here: with nothing to zoom it is the browser's, and may zoom the page.
       await page.keyboard.press('+');
-      await page.keyboard.down('Control');
-      await page.mouse.wheel(0, -100);
-      await page.keyboard.up('Control');
+      await page.mouse.dblclick(opening.x + 20, opening.y + 20);
       expect(await copyBox(page)).toEqual(opening);
     });
 
