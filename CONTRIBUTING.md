@@ -45,7 +45,7 @@ Pull requests are squash-merged, so the title becomes the commit message on `mai
 | `checks`: Workflows           | actionlint (workflow correctness) and zizmor (workflow security)     | `pnpm lint:workflows`          |
 | `checks`: Types               | `tsc --noEmit`                                                       | `pnpm typecheck`               |
 | `checks`: Unit tests          | Vitest in happy-dom                                                  | `pnpm test`                    |
-| `checks`: Build, Size budgets | The build, then the gzipped sizes against `scripts/check-size.mjs`   | `pnpm build && pnpm test:size` |
+| `checks`: Build, Size budgets | The build, then gzipped sizes, and no zoom code in the core bundles  | `pnpm build && pnpm test:size` |
 | `browsers` (6 jobs)           | The browser tests, one job per browser and Mermaid major             | `pnpm test:e2e`                |
 | `benchmarks`                  | Timings, in the job summary. Not a gate: it doesn't feed `ci`        | `pnpm bench`                   |
 

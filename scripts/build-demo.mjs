@@ -15,6 +15,7 @@ const COPIES = [
   ['demo/vue.html', 'vue.html'],
   ['demo/demo.css', 'demo.css'],
   ['demo/load-error.js', 'load-error.js'],
+  ['demo/color-mode.js', 'color-mode.js'],
   ['demo/landscape.svg', 'landscape.svg'],
   // Link previews, icons and crawler files: the share card, the merfolk-js favicon set, and
   // robots.txt and the sitemap, which only work at the site root.
@@ -28,6 +29,8 @@ const COPIES = [
   ].map((file) => [`demo/${file}`, file]),
   ['dist/mermaid-lightbox.js', 'dist/mermaid-lightbox.js'],
   ['dist/style.css', 'dist/style.css'],
+  ['dist/zoom.js', 'dist/zoom.js'],
+  ['dist/zoom.css', 'dist/zoom.css'],
   [
     'node_modules/vue/dist/vue.esm-browser.prod.js',
     'node_modules/vue/dist/vue.esm-browser.prod.js',

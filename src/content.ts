@@ -1,5 +1,5 @@
 import { copyWithUniqueIds } from './clone';
-import { createLightbox } from './lightbox';
+import { type LightboxZoom, createLightbox } from './lightbox';
 import type { Size } from './scale';
 
 export interface ContentText {
@@ -63,6 +63,8 @@ export interface ContentOptions<T extends Element = Element> {
   label?: (el: T) => string;
   /** Replacement text for accessible names, for example to translate them. */
   text?: Partial<ContentText>;
+  /** Lets the dialog zoom: `zoom()` from the `/zoom` entry. */
+  zoom?: LightboxZoom;
 }
 
 export interface ContentLightboxHandle<T extends Element = Element> {
@@ -153,12 +155,13 @@ export function enhanceWith<T extends Element>(
     copy = defaultCopy,
     size = defaultSize,
     label = defaultLabel,
+    zoom,
   } = options;
   const text = { ...DEFAULT_TEXT, ...options.text };
   const skip = preset.skip ? `${SKIP}, ${preset.skip}` : SKIP;
   const owner = String(++calls);
   const doc = root.nodeType === Node.DOCUMENT_NODE ? (root as Document) : root.ownerDocument!;
-  const lightbox = createLightbox(doc, closeOn, text.close);
+  const lightbox = createLightbox(doc, closeOn, text.close, zoom);
 
   // A <picture> chooses its image's source, so it is wrapped whole.
   const targetOf = (el: Element) =>

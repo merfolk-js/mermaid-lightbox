@@ -38,7 +38,9 @@
   ],
   "exports": {
     ".": "./src/index.ts",
-    "./style.css": "./src/style.css"
+    "./style.css": "./src/style.css",
+    "./zoom": "./src/zoom.ts",
+    "./zoom.css": "./src/zoom.css"
   },
   "publishConfig": {
     "access": "public",
@@ -47,7 +49,12 @@
         "types": "./dist/index.d.ts",
         "default": "./dist/mermaid-lightbox.js"
       },
-      "./style.css": "./dist/style.css"
+      "./style.css": "./dist/style.css",
+      "./zoom": {
+        "types": "./dist/zoom.d.ts",
+        "default": "./dist/zoom.js"
+      },
+      "./zoom.css": "./dist/zoom.css"
     }
   },
   "files": [
@@ -55,7 +62,7 @@
   ],
   "scripts": {
     "dev": "vite",
-    "build": "vite build && tsc -p tsconfig.build.json && node scripts/copy-style.mjs",
+    "build": "vite build && vite build --config vite.zoom.config.ts && tsc -p tsconfig.build.json && node scripts/copy-style.mjs",
     "demo": "pnpm build && node e2e/static-server.mjs",
     "demo:build": "pnpm build && node scripts/build-demo.mjs",
     "test": "vitest run",

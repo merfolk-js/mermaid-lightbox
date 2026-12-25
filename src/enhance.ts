@@ -1,6 +1,6 @@
 import { cloneForLightbox } from './clone';
 import { diagramLabel } from './labels';
-import { createLightbox } from './lightbox';
+import { type LightboxZoom, createLightbox } from './lightbox';
 import { MAX_SCALE, MIN_SCALE, naturalSize } from './scale';
 
 export interface EnhanceText {
@@ -75,6 +75,8 @@ export interface EnhanceOptions {
   labels?: Record<string, string>;
   /** Replacement text for accessible names, for example to translate them. */
   text?: Partial<EnhanceText>;
+  /** Lets the dialog zoom: `zoom()` from the `/zoom` entry. */
+  zoom?: LightboxZoom;
 }
 
 export interface LightboxHandle {
@@ -149,10 +151,11 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
     maxScale = MAX_SCALE,
     source = true,
     labels = {},
+    zoom,
   } = options;
   const text = { ...DEFAULT_TEXT, ...options.text };
   const doc = root.nodeType === Node.DOCUMENT_NODE ? (root as Document) : root.ownerDocument!;
-  const lightbox = createLightbox(doc, closeOn, text.close);
+  const lightbox = createLightbox(doc, closeOn, text.close, zoom);
 
   /**
    * A diagram's SVG, once Mermaid has finished drawing it. Mermaid builds the

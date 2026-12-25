@@ -29,7 +29,19 @@
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link rel="stylesheet" href="../dist/style.css" />
+    <link rel="stylesheet" href="../dist/zoom.css" />
     <link rel="stylesheet" href="demo.css" />
+    <script>
+      // A stored choice of light or dark, before the first paint (color-mode.js stores it).
+      try {
+        const chosen = localStorage.getItem('mermaid-lightbox-demo-color-scheme');
+        if (chosen === 'light' || chosen === 'dark') {
+          document.documentElement.style.colorScheme = chosen;
+        }
+      } catch {
+        // Storage is blocked: follow the system.
+      }
+    </script>
   </head>
   <body>
     <header class="site-header">
@@ -40,6 +52,7 @@
         <a href="https://github.com/merfolk-js/mermaid-lightbox">GitHub</a>
         <a href="https://www.npmjs.com/package/@merfolk-js/mermaid-lightbox">npm</a>
         <a href="https://jasonworden.com/blog/introducing-mermaid-lightbox/">Blog post</a>
+        <button type="button" class="color-toggle"></button>
       </nav>
     </header>
     <h1>mermaid-lightbox in Vue</h1>
@@ -47,7 +60,7 @@
       Vue owns these diagrams, so the library is called with <code>placement: 'inside'</code>: each
       Enlarge button goes inside the element Mermaid draws into, and nothing Vue rendered is moved.
       The buttons below make Vue re-render in different ways; every diagram keeps one working
-      Enlarge button.
+      Enlarge button. You can zoom in on the enlarged diagram.
     </p>
     <p id="mermaid-version"></p>
 
@@ -79,6 +92,8 @@
 
     <script type="module">
       import { enhanceMermaid } from '../dist/mermaid-lightbox.js';
+      import { zoom } from '../dist/zoom.js';
+      import { addColorToggle, isDark } from './color-mode.js';
       import { runMermaid } from './load-error.js';
       import {
         createApp,
@@ -95,8 +110,8 @@
       const { version } = await (await fetch(`${mermaidRoot}/package.json`)).json();
       document.getElementById('mermaid-version').textContent = `Mermaid ${version}`;
 
-      const dark = matchMedia('(prefers-color-scheme: dark)').matches;
-      mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'default' });
+      addColorToggle(document.querySelector('.color-toggle'));
+      mermaid.initialize({ startOnLoad: false, theme: isDark() ? 'dark' : 'default' });
 
       const SOURCES = {
         flowchart: `flowchart LR
@@ -136,7 +151,7 @@
 
       // Before Vue mounts, so the library reads each diagram's source before
       // Mermaid draws over it.
-      enhanceMermaid({ selector: 'pre.mermaid', placement: 'inside' });
+      enhanceMermaid({ selector: 'pre.mermaid', placement: 'inside', zoom: zoom() });
 
       createApp({
         components: { MermaidDiagram },

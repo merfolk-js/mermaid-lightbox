@@ -16,6 +16,7 @@ interface PageGlobals {
   MermaidLightbox: {
     enhanceMermaid(options?: Record<string, unknown>): { destroy(): void };
   };
+  MermaidLightboxZoom: { zoom(options?: Record<string, unknown>): unknown };
   lightbox?: { destroy(): void };
 }
 
@@ -57,6 +58,24 @@ export async function enhance(page: Page, options: Record<string, unknown> = {})
     const globals = window as unknown as PageGlobals;
     globals.lightbox = globals.MermaidLightbox.enhanceMermaid(options);
   }, options);
+}
+
+/** `enhance()` with the zoom add-on. */
+export async function enhanceWithZoom(
+  page: Page,
+  zoomOptions: Record<string, unknown> = {},
+  options: Record<string, unknown> = {},
+) {
+  await page.evaluate(
+    ({ zoomOptions, options }) => {
+      const globals = window as unknown as PageGlobals;
+      globals.lightbox = globals.MermaidLightbox.enhanceMermaid({
+        ...options,
+        zoom: globals.MermaidLightboxZoom.zoom(zoomOptions),
+      });
+    },
+    { zoomOptions, options },
+  );
 }
 
 /** The diagram dialog: the first one, as `enhanceImages()` adds its own after it. */

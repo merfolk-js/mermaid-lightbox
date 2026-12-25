@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { type EnhanceOptions, type LightboxHandle, enhanceMermaid } from '../src/index';
+import {
+  type EnhanceOptions,
+  type LightboxHandle,
+  type LightboxZoom,
+  enhanceMermaid,
+} from '../src/index';
 
 const RENDERED =
   '<svg id="mermaid-1" aria-roledescription="flowchart-v2" viewBox="0 0 100 50" style="max-width: 100px;"><a href="#x">link</a></svg>';
@@ -682,6 +687,82 @@ describe('enhanceMermaid: the source button', () => {
     expect(document.body.innerHTML).toBe(
       `<pre class="mermaid" data-processed="true">${RENDERED}</pre>`,
     );
+  });
+});
+
+describe('enhanceMermaid: zoom', () => {
+  const PAGE = `<pre class="mermaid">${RENDERED}</pre>`;
+  const ZOOM_INPUT =
+    /^(wheel|scroll|pointer(down|move|up|cancel)|touch(start|move|end|cancel)|gesture(start|change|end)|keydown|dblclick|dragstart)$/;
+
+  it('calls zoom once with the dialog', () => {
+    const zoom = vi.fn(() => () => 1);
+    const lightbox = setup(PAGE, { zoom });
+    click(enlarge());
+    lightbox.close();
+    click(enlarge());
+    expect(zoom).toHaveBeenCalledExactlyOnceWith(lightbox.dialog);
+  });
+
+  it('sizes the diagram at the scale zoom returns', () => {
+    setup(PAGE, { zoom: () => () => 3 });
+    click(enlarge());
+    const copy = inner().querySelector('svg')!;
+    expect(copy.style.width).toBe('300px');
+    expect(copy.style.height).toBe('150px');
+  });
+
+  it('tells zoom what it is showing', () => {
+    const scaleFor = vi.fn<ReturnType<LightboxZoom>>(() => 1);
+    setup(PAGE, { zoom: () => scaleFor });
+    click(enlarge());
+    window.dispatchEvent(new Event('resize'));
+    const [[shown, available, scale], [resized]] = scaleFor.mock.calls as [
+      Parameters<ReturnType<LightboxZoom>>,
+      Parameters<ReturnType<LightboxZoom>>,
+    ];
+    expect(shown.natural).toEqual({ width: 100, height: 50 });
+    expect(shown.limits).toEqual({ min: 0.75, max: 2 });
+    expect(shown.node).toBe(inner().querySelector('svg'));
+    expect(available).toEqual({ width: expect.any(Number), height: expect.any(Number) });
+    // The smallest, as there is no layout here to give it space.
+    expect(scale).toBe(0.75);
+    // The same object until the next opening, so an add-on can tell them apart.
+    expect(resized).toBe(shown);
+  });
+
+  it('without zoom the dialog is as it was', () => {
+    setup(PAGE);
+    expect(dialog().innerHTML).toBe(
+      '<div class="mermaid-lightbox-panel"><button type="button" class="mermaid-lightbox-close" aria-label="Close enlarged diagram" title="Close enlarged diagram"></button><div class="mermaid-lightbox-inner"></div></div>',
+    );
+  });
+
+  it('without zoom nothing listens for zoom input', () => {
+    // Spy on whichever prototype defines it: happy-dom's elements don't inherit
+    // from the global EventTarget.
+    let proto: EventTarget = document.createElement('dialog');
+    while (!Object.hasOwn(proto, 'addEventListener')) proto = Object.getPrototypeOf(proto);
+    const listen = vi.spyOn(proto, 'addEventListener');
+    const listenOnWindow = vi.spyOn(window, 'addEventListener');
+    setup(PAGE, { closeOn: ['theme-change'] });
+    click(enlarge());
+    const onDialog = listen.mock.calls
+      .filter((_, i) => {
+        const target = listen.mock.contexts[i];
+        return target instanceof Node && dialog().contains(target);
+      })
+      .map(([type]) => type);
+    // The spy does see the dialog's own listeners.
+    expect(onDialog).toContain('close');
+    expect(onDialog.filter((type) => ZOOM_INPUT.test(type))).toEqual([]);
+    // The core sizes the diagram again on a resize, opens it on a click of the
+    // page, and closes it on `closeOn`. Nothing else.
+    expect(listenOnWindow.mock.calls.map(([type]) => type)).toEqual(['resize']);
+    const onDocument = listen.mock.calls
+      .filter((_, i) => listen.mock.contexts[i] === document)
+      .map(([type]) => type);
+    expect(onDocument.sort()).toEqual(['click', 'theme-change']);
   });
 });
 
