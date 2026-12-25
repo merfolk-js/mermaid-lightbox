@@ -75,9 +75,6 @@
     var(--mermaid-lightbox-text, CanvasText) 92%,
     transparent
   );
-  /* The buttons' names clear the pill's own padding by 0.5rem. */
-  --mermaid-lightbox-tip-bg: var(--mermaid-lightbox-zoom-bg);
-  --mermaid-lightbox-tip-gap: 0.75rem;
   position: absolute;
   inset-inline: 0;
   bottom: 1.75rem;
@@ -124,6 +121,12 @@
 .mermaid-lightbox-zoom > button[aria-disabled='true'] {
   background: transparent;
   cursor: default;
+}
+
+/* The buttons' names clear the pill's own padding by 0.5rem. Here, and not as a
+   value of the property, so that a page can set it from anywhere above. */
+.mermaid-lightbox-zoom > button::after {
+  bottom: calc(100% + var(--mermaid-lightbox-tip-gap, 0.75rem));
 }
 
 /* Masks filled with the text colour, like the icons in style.css. */

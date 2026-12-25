@@ -729,6 +729,22 @@ test.describe('zoom', () => {
     expect((await chip(page, 'Zoom in')).transitionDuration).toBe('0s');
   });
 
+  test("a page can restyle the buttons' names from the root", async ({ page }) => {
+    await page.addStyleTag({
+      content: `:root {
+        --mermaid-lightbox-tip-bg: rgb(1, 2, 3);
+        --mermaid-lightbox-tip-text: rgb(4, 5, 6);
+        --mermaid-lightbox-tip-gap: 20px;
+      }`,
+    });
+    await openZoomed(page);
+    const style = await button(page, 'Zoom in').evaluate((el) => {
+      const { backgroundColor, color, bottom } = getComputedStyle(el, '::after');
+      return { backgroundColor, color, gap: parseFloat(bottom) - el.clientHeight };
+    });
+    expect(style).toEqual({ backgroundColor: 'rgb(1, 2, 3)', color: 'rgb(4, 5, 6)', gap: 20 });
+  });
+
   test('shows no names without tooltips', async ({ page }) => {
     await addDiagrams(page, [FLOWCHART]);
     await enhanceWithZoom(page, { tooltips: false });

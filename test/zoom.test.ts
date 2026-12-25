@@ -37,6 +37,17 @@ const press = (key: string, modifiers: KeyboardEventInit = {}) => {
 const reduceMotion = (matches: boolean) =>
   vi.spyOn(window, 'matchMedia').mockReturnValue({ matches } as MediaQueryList);
 
+/**
+ * happy-dom lacks `currentCSSZoom`, which zoom() takes to mean that a browser can
+ * zoom HTML, so the tests that zoom HTML give every element one.
+ */
+const giveCssZoom = () =>
+  Object.defineProperty(HTMLElement.prototype, 'currentCSSZoom', {
+    value: 1,
+    configurable: true,
+  });
+const takeCssZoom = () => Reflect.deleteProperty(HTMLElement.prototype, 'currentCSSZoom');
+
 beforeEach(() => {
   // Without a glide, a zoom is done as soon as it is asked for.
   reduceMotion(true);
@@ -44,6 +55,7 @@ beforeEach(() => {
 
 afterEach(() => {
   handle?.destroy();
+  takeCssZoom();
   document.body.innerHTML = '';
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -161,6 +173,8 @@ describe('zoom: the keys', () => {
 });
 
 describe('zoom: typing in the enlarged content', () => {
+  beforeEach(giveCssZoom);
+
   /** Open content that has form controls and editable text, zoomed in a step. */
   function openForm() {
     document.body.innerHTML = `<div class="form">
@@ -226,6 +240,31 @@ describe('zoom: HTML', () => {
     return $('.mermaid-lightbox-inner > *');
   };
   const zoomOf = (el: HTMLElement) => el.style.getPropertyValue('zoom');
+
+  beforeEach(giveCssZoom);
+
+  it('leaves HTML alone in a browser without standardised CSS zoom', () => {
+    takeCssZoom();
+    const table = openContent('<table></table>');
+    expect(group().hidden).toBe(true);
+    expect(handle.dialog.classList.contains('mermaid-lightbox-zoomable')).toBe(false);
+    expect(press('+').defaultPrevented).toBe(false);
+    expect(table.style.width).toBe('75px');
+    expect(zoomOf(table)).toBe('');
+  });
+
+  it('stops correcting when a try does not change the measured size', () => {
+    const table = openContent('<table></table>');
+    for (const side of ['clientWidth', 'clientHeight']) {
+      Object.defineProperty(handle.dialog, side, { get: () => 40 });
+    }
+    // As a browser would that leaves `zoom` out of what it measures.
+    vi.spyOn(table, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 75, 37.5));
+    window.dispatchEvent(new Event('resize'));
+    button('fit').click();
+    // Fit is 0.4 of full size. One correction from 0.4 / 0.75, and no more.
+    expect(parseFloat(zoomOf(table))).toBeCloseTo((0.4 / 0.75) ** 2);
+  });
 
   it('zooms with the CSS property, from the size the core gives it', () => {
     const table = openContent('<table></table>');

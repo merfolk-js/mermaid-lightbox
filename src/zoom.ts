@@ -335,8 +335,12 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
       // edge of a view it should fit. Each try gets closer.
       const mostWidth = Math.max(natural.width * scale, inner.clientWidth);
       const mostHeight = Math.max(natural.height * scale, inner.clientHeight - space);
+      let last = '';
       for (let tries = 0; factor < 1 && tries < 4; tries++) {
         const { width, height } = node.getBoundingClientRect();
+        // A try that changed nothing means that no further one will.
+        if (last === `${width} ${height}`) break;
+        last = `${width} ${height}`;
         const over = Math.max(width / mostWidth, height / mostHeight);
         if (over <= 1.001) break;
         factor /= over;
@@ -665,7 +669,9 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
       const fitted = zoomed && range !== null && atFit(goal, range);
       let opening = given;
       coreScale = given;
-      range = zoomRange(natural, available, limits, opening, cap);
+      // Without standardised CSS zoom, HTML can't be zoomed or measured reliably.
+      const scalable = SCALES_WITH_BOX.test(node.tagName) || 'currentCSSZoom' in node;
+      range = scalable ? zoomRange(natural, available, limits, opening, cap) : null;
       showButtons();
       if (canZoomNow()) {
         space = buttonsHeight();
@@ -680,7 +686,7 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
         pinch = gesture = null;
       }
       // Once the reader has zoomed it is their scale, or fit if that is what they chose.
-      if (!zoomed) goal = opening;
+      if (!zoomed || !range) goal = opening;
       else goal = fitted ? range.fit : clampScale(goal, range);
       if (zoomed && goal !== scale) announceSoon();
       scale = goal;
