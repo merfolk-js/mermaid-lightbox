@@ -8,7 +8,7 @@ An Enlarge button and a modal dialog for [Mermaid](https://mermaid.js.org/) diag
 - **The source, one click away.** A second button shows the Mermaid source under the diagram, for pages that teach as well as show.
 - **Images and anything else, if you want them.** `enhanceImages()` gives photos and screenshots the same button and dialog, and `enhanceLightbox()` does it for any element you select, such as wide tables. Both are off unless you call them.
 - **Zoom, if you want it.** `zoom()` adds pinch, drag, double-click and three buttons to the enlarged view. A page that doesn't import it downloads none of it. See [Zoom](#zoom).
-- **Small.** About 5.2 KB of JavaScript and 2.5 KB of CSS, gzipped, with everything but zoom; a bundler drops `enhanceImages()` and `enhanceLightbox()` if you don’t import them. Zoom adds about 3.1 KB of JavaScript and 2 KB of CSS. No dependencies.
+- **Small.** About 5.3 KB of JavaScript and 2.5 KB of CSS, gzipped, with everything but zoom; a bundler drops `enhanceImages()` and `enhanceLightbox()` if you don’t import them. Zoom adds about 3.7 KB of JavaScript and 2.8 KB of CSS. No dependencies.
 
 **[Try the demo](https://merfolk-mermaid-lightbox.jasonworden.com/)** or read [the post that introduces it](https://jasonworden.com/blog/introducing-mermaid-lightbox/).
 
@@ -102,32 +102,36 @@ Without a bundler:
 
 | Input                                     | What it does                                                         |
 | ----------------------------------------- | -------------------------------------------------------------------- |
-| Pinch on a trackpad, or Ctrl or ⌘ + wheel | Zooms at the pointer, anywhere on the panel, the buttons included.   |
+| Pinch on a trackpad, or Ctrl or ⌘ + wheel | Zooms at the pointer, anywhere on the dialog.                        |
 | Pinch with two fingers on the content     | Zooms, keeping the point between the fingers in place.               |
 | Double-click or double-tap                | Above fit, goes back to fit. Otherwise zooms in on that spot.        |
 | Zoom in and zoom out buttons              | One step of ×1.25.                                                   |
-| Fit button                                | Shows the whole diagram.                                             |
+| Fit button                                | Brings all of the content into view, above the buttons.              |
 | `+` or `=`, `-`, `0`                      | Zoom in, zoom out, fit.                                              |
+| Arrows, Page Up, Page Down, Home, End     | Scroll the content, when there is more of it than fits.              |
 | Plain wheel, two-finger swipe             | Scrolls, as without zoom. It never zooms.                            |
 | Drag with the mouse, one finger on touch  | Moves the content. A drag doesn't follow a link or close the dialog. |
 | Scrollbars                                | Scroll, as without zoom.                                             |
 
-The keys do nothing while Ctrl, ⌘ or Alt is held, so the browser's own zoom still works, or while you type in an `input`, `textarea`, `select` or editable element inside the enlarged content.
+These keys do nothing while Ctrl, ⌘ or Alt is held, so the browser's own shortcuts still work, or while you type in an `input`, `textarea`, `select` or editable element inside the enlarged content.
 
-**With zoom on, dragging moves the content, so you can't select its text by dragging.** A click that doesn't drag still follows a link.
+**With zoom on, dragging moves the content, so text in the enlarged view can't be selected.** A click that doesn't drag still follows a link.
 
-The diagram opens at the same size as without zoom; `minScale` and `maxScale` still set it. Fit is the size at which all of it is in view, no larger than `maxScale`. You can zoom out as far as fit, or as far as `minScale` if that is smaller and above 0, and in as far as `max`. An `<img>` stops at its natural size whatever `max` is, as it would blur past it.
+The diagram opens at the same size as without zoom, or smaller if it takes that to clear the buttons; `minScale` and `maxScale` still limit it. Fit is the size at which all of it is in view above the buttons, no larger than `maxScale`. You can zoom out as far as fit, or as far as `minScale` if that is smaller and above 0, and in as far as `max`. Zoom never takes an `<img>` past its natural size, or past the size it opened at if that is larger, as it would blur.
 
-The buttons sit in a pill at the bottom of the panel, which fills the dialog. A button with nothing left to do is dimmed. When there is nothing to zoom, as with a small image, there are no buttons and the dialog looks as it does without zoom.
+Images found with `enhanceLightbox({ selector: "img" })` open at the size they have on the page and stop there, so use [`enhanceImages()`](#images) for images that should zoom.
+
+The buttons sit in a pill at the bottom of the panel, which fills the dialog. Each shows its name above it on hover and keyboard focus. A button with nothing left to do is dimmed. When there is nothing to zoom, as with a small image, there are no buttons and the dialog looks as it does without zoom.
 
 There are no instructions on screen. Edges with more beyond them fade out, except where scrollbars take up space and show that already. A diagram that opens larger than the view slides a little and back, once. A plain wheel over content with nothing to scroll that way makes the buttons pulse. With reduced motion nothing slides or glides, and the pulse is a ring that fades.
 
-`zoom()` takes two options:
+`zoom()` takes three options:
 
-| Option | Default | What it does                                                                                             |
-| ------ | ------- | -------------------------------------------------------------------------------------------------------- |
-| `max`  | `4`     | The largest scale you can zoom to, as a multiple of the natural size. Never less than the opening scale. |
-| `text` | English | The accessible names, for translation, below.                                                            |
+| Option     | Default | What it does                                                                                                        |
+| ---------- | ------- | ------------------------------------------------------------------------------------------------------------------- |
+| `max`      | `4`     | The largest scale you can zoom to, as a multiple of the natural size. Never less than the opening scale.            |
+| `tooltips` | `true`  | Show each button's name above it on hover and keyboard focus. `false` uses the browser's own tooltip, from `title`. |
+| `text`     | English | The names, for translation, below.                                                                                  |
 
 | `text` key | Default                         | Names                                                                               |
 | ---------- | ------------------------------- | ----------------------------------------------------------------------------------- |

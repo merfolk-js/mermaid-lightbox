@@ -4,10 +4,11 @@
 
 ## 0.10.0
 
-- Zoom in the enlarged view, as an opt-in add-on: import `zoom` from `@merfolk-js/mermaid-lightbox/zoom` and load `@merfolk-js/mermaid-lightbox/zoom.css`. It adds pinch, Ctrl or ⌘ + wheel, drag, double-click, the `+`, `-` and `0` keys and three buttons. A plain wheel still scrolls. With zoom on, the enlarged content's text can't be selected by dragging. A script tag can load `dist/zoom.iife.js`, which defines `MermaidLightboxZoom`. A page that doesn't import it gets none of it.
+- Zoom in the enlarged view, as an opt-in add-on: import `zoom` from `@merfolk-js/mermaid-lightbox/zoom` and load `@merfolk-js/mermaid-lightbox/zoom.css`. It adds pinch, Ctrl or ⌘ + wheel, drag, double-click, the `+`, `-` and `0` keys and three buttons. A plain wheel still scrolls, and so do the arrow, page, Home and End keys. With zoom on, text in the enlarged view can't be selected. A script tag can load `dist/zoom.iife.js`, which defines `MermaidLightboxZoom`. A page that doesn't import it gets none of it.
 - `enhanceMermaid()`, `enhanceImages()` and `enhanceLightbox()` take a `zoom` option.
+- The zoom buttons show their names above them on hover and keyboard focus. `zoom({ tooltips: false })` uses the browser's own tooltips.
 - New types: `ZoomOptions` and `ZoomText` from `/zoom`, and `LightboxZoom` and `LightboxShown`.
-- The zoom files have their own size budgets, and the size check fails if a core bundle contains zoom code.
+- The zoom files have their own size budgets, and the size check fails if a core file contains zoom code.
 - The demo pages turn zoom on.
 - Releases publish from a GitHub environment that only `main` can deploy to, and pnpm waits 3 days before resolving a newly published dependency version.
 - The README names the maintainer and how to support the work, and the package lists its author’s GitHub profile and `funding` links to GitHub Sponsors and Ko-fi.
