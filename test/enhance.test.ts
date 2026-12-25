@@ -725,7 +725,8 @@ describe('enhanceMermaid: zoom', () => {
     expect(shown.limits).toEqual({ min: 0.75, max: 2 });
     expect(shown.node).toBe(inner().querySelector('svg'));
     expect(available).toEqual({ width: expect.any(Number), height: expect.any(Number) });
-    expect(scale).toEqual(expect.any(Number));
+    // The smallest, as there is no layout here to give it space.
+    expect(scale).toBe(0.75);
     // The same object until the next opening, so an add-on can tell them apart.
     expect(resized).toBe(shown);
   });
@@ -743,7 +744,8 @@ describe('enhanceMermaid: zoom', () => {
     let proto: EventTarget = document.createElement('dialog');
     while (!Object.hasOwn(proto, 'addEventListener')) proto = Object.getPrototypeOf(proto);
     const listen = vi.spyOn(proto, 'addEventListener');
-    setup(PAGE);
+    const listenOnWindow = vi.spyOn(window, 'addEventListener');
+    setup(PAGE, { closeOn: ['theme-change'] });
     click(enlarge());
     const onDialog = listen.mock.calls
       .filter((_, i) => {
@@ -754,6 +756,13 @@ describe('enhanceMermaid: zoom', () => {
     // The spy does see the dialog's own listeners.
     expect(onDialog).toContain('close');
     expect(onDialog.filter((type) => ZOOM_INPUT.test(type))).toEqual([]);
+    // The core sizes the diagram again on a resize, opens it on a click of the
+    // page, and closes it on `closeOn`. Nothing else.
+    expect(listenOnWindow.mock.calls.map(([type]) => type)).toEqual(['resize']);
+    const onDocument = listen.mock.calls
+      .filter((_, i) => listen.mock.contexts[i] === document)
+      .map(([type]) => type);
+    expect(onDocument.sort()).toEqual(['click', 'theme-change']);
   });
 });
 
