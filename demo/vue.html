@@ -86,9 +86,9 @@
         watch,
       } from '../node_modules/vue/dist/vue.esm-browser.prod.js';
 
-      // Mermaid 12 unless the address says `?mermaid=11` or `?mermaid=13`.
+      // Mermaid 13 unless the address says `?mermaid=11` or `?mermaid=12`.
       const asked = new URLSearchParams(location.search).get('mermaid');
-      const major = asked === '11' || asked === '13' ? asked : '12';
+      const major = asked === '11' || asked === '12' ? asked : '13';
       const mermaidRoot = `../node_modules/mermaid-${major}`;
       const { default: mermaid } = await import(`${mermaidRoot}/dist/mermaid.esm.min.mjs`);
       const { version } = await (await fetch(`${mermaidRoot}/package.json`)).json();
