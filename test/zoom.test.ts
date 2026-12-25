@@ -285,12 +285,15 @@ describe('zoom: gestures', () => {
   });
 
   /** Press the mouse on `target` and move it. Returns whether that is a drag of the content. */
-  const drag = (target: Element) => {
+  const drag = (target: Element, x = 0, y = 0) => {
     const inner = $('.mermaid-lightbox-inner');
     inner.setPointerCapture = () => {};
-    const mouse = { pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, clientY: 0 };
-    send('pointerdown', { ...mouse, clientX: 0 }, target);
-    send('pointermove', { ...mouse, clientX: 50 }, target);
+    // The space inside the scrollbars, which there is no layout to give.
+    Object.defineProperty(inner, 'clientWidth', { value: 200, configurable: true });
+    Object.defineProperty(inner, 'clientHeight', { value: 100, configurable: true });
+    const mouse = { pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, clientY: y };
+    send('pointerdown', { ...mouse, clientX: x }, target);
+    send('pointermove', { ...mouse, clientX: x - 50 }, target);
     return inner.classList.contains('mermaid-lightbox-panning');
   };
 
@@ -309,6 +312,40 @@ describe('zoom: gestures', () => {
     send('pointerdown', {}, handle.dialog);
     expect(send('click', {}, handle.dialog).defaultPrevented).toBe(false);
     expect(handle.dialog.open).toBe(false);
+  });
+
+  it.each([
+    ['beside', 205, 50, false],
+    ['below', 100, 105, false],
+    ['inside', 199, 99, true],
+  ])('a press %s the scrollbars: %i, %i', (_, x, y, drags) => {
+    setup();
+    open();
+    expect(drag($('.mermaid-lightbox-inner'), x, y)).toBe(drags);
+  });
+
+  it('forgets a pinch when a resize leaves nothing to zoom', () => {
+    document.body.innerHTML = diagram('first');
+    handle = enhanceMermaid({ minScale: 0, maxScale: 1, zoom: zoom({ max: 1 }) });
+    let space = 50;
+    for (const side of ['clientWidth', 'clientHeight']) {
+      Object.defineProperty(handle.dialog, side, { get: () => space });
+    }
+    const resize = (to: number) => {
+      space = to;
+      window.dispatchEvent(new Event('resize'));
+    };
+    open();
+    expect(width()).toBe(50);
+    send('touchstart', fingers(0, 80));
+    resize(500);
+    expect(group().hidden).toBe(true);
+    send('touchend', fingers());
+    resize(50);
+    expect(group().hidden).toBe(false);
+    send('gesturestart', { scale: 1 });
+    send('gesturechange', { scale: 1.5 });
+    expect(width()).toBe(75);
   });
 
   it('leaves dragging and double-clicking in a field to the field', () => {
@@ -431,6 +468,22 @@ describe('zoom: the glide', () => {
 
 describe('zoom: the files', () => {
   const src = 'src/';
+
+  it.each([
+    ['out', 'M5 12h14'],
+    [
+      'fit',
+      'M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M9 8h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z',
+    ],
+    ['in', 'M12 5v14M5 12h14'],
+  ])('draws the %s icon as it was designed', (part, path) => {
+    const css = readFileSync(`${src}zoom.css`, 'utf8');
+    const [, icon] = css.match(
+      new RegExp(`-zoom-${part}::before \\{\\s*mask: url\\("data:image/svg\\+xml,([^"]+)`),
+    )!;
+    expect(decodeURIComponent(icon!)).toContain(`<path d='${path}'/>`);
+  });
+
   const imports = (file: string) =>
     [
       ...readFileSync(src + file, 'utf8').matchAll(/^(?:import|export)\s[^;]*?from\s+'([^']+)'/gm),

@@ -89,14 +89,12 @@ interface Pinch {
   anchor: Anchor | null;
 }
 
-/** Where and when a pointer went down or a tap landed, and the scroll position then. */
+/** Where and when a pointer went down or a tap landed. In a drag, where it was last. */
 interface Press {
   id: number;
   x: number;
   y: number;
   time: number;
-  left: number;
-  top: number;
 }
 
 /** Safari's trackpad pinch, which TypeScript's DOM types leave out. */
@@ -116,6 +114,7 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
   return (dialog) => {
     const doc = dialog.ownerDocument;
     const view = doc.defaultView ?? globalThis;
+    const panel = dialog.querySelector<HTMLElement>('.mermaid-lightbox-panel')!;
     const inner = dialog.querySelector<HTMLElement>('.mermaid-lightbox-inner')!;
 
     // What is open, and what the reader has done to it. `scale` is the scale on
@@ -369,13 +368,14 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
       event.preventDefault();
     };
 
-    /** Listen on the scrolling element, but only act while its content can be zoomed. */
+    /** Listen on `target`, but only act while the content can be zoomed. */
     const on = <E extends Event>(
+      target: HTMLElement,
       type: string,
       handle: (event: E) => void,
       options?: AddEventListenerOptions,
     ) =>
-      inner.addEventListener(
+      target.addEventListener(
         type,
         (event) => {
           if (canZoomNow()) handle(event as E);
@@ -392,6 +392,7 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
         zoomTo(goal * Math.exp(-delta / 100), clientX, clientY);
         return;
       }
+      if (!inner.contains(event.target as Node)) return;
       const across = event.shiftKey || Math.abs(deltaX) > Math.abs(deltaY);
       if ((across ? roomAcross() : roomDown()) <= 1) pulse();
     };
@@ -405,14 +406,20 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
       x: event.clientX,
       y: event.clientY,
       time: event.timeStamp,
-      left: inner.scrollLeft,
-      top: inner.scrollTop,
     });
+
+    const isOnScrollbar = (event: PointerEvent) => {
+      const box = inner.getBoundingClientRect();
+      const x = event.clientX - box.left - inner.clientLeft;
+      const y = event.clientY - box.top - inner.clientTop;
+      return x < 0 || y < 0 || x >= inner.clientWidth || y >= inner.clientHeight;
+    };
 
     const onPointerDown = (event: PointerEvent) => {
       endPress();
+      if (event.button !== 0 || isOnScrollbar(event)) return;
       // In a field a drag selects the text, and a double-tap a word of it.
-      if (event.button === 0 && !takesTyping(event.target as HTMLElement)) press = pressFrom(event);
+      if (!takesTyping(event.target as HTMLElement)) press = pressFrom(event);
     };
 
     const onPointerMove = (event: PointerEvent) => {
@@ -428,9 +435,16 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
         dragging = true;
         inner.setPointerCapture(event.pointerId);
         inner.classList.add(PANNING_CLASS);
+        // A glide would pull the content back, so it ends where it has got to.
+        stopGlide();
+        goal = scale;
+        updateButtons();
       }
-      inner.scrollLeft = press.left + press.x - event.clientX;
-      inner.scrollTop = press.top + press.y - event.clientY;
+      // From the last move, as a wheel or a key can scroll or zoom it in between.
+      inner.scrollLeft += press.x - event.clientX;
+      inner.scrollTop += press.y - event.clientY;
+      press.x = event.clientX;
+      press.y = event.clientY;
     };
 
     const onPointerUp = (event: PointerEvent) => {
@@ -515,19 +529,20 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
     group.append(level);
     inner.after(group);
 
-    on('wheel', onWheel, { passive: false });
-    on('scroll', updateCues);
-    on('dragstart', (event) => event.preventDefault());
-    on('pointerdown', onPointerDown);
-    on('pointermove', onPointerMove);
-    on('pointerup', onPointerUp);
-    on('pointercancel', endPress);
-    on('dblclick', onDoubleClick);
+    // On the panel, as a pinch that starts over the buttons would zoom the page.
+    on(panel, 'wheel', onWheel, { passive: false });
+    for (const type of ['gesturestart', 'gesturechange', 'gestureend']) on(panel, type, onGesture);
+    on(inner, 'scroll', updateCues);
+    on(inner, 'dragstart', (event) => event.preventDefault());
+    on(inner, 'pointerdown', onPointerDown);
+    on(inner, 'pointermove', onPointerMove);
+    on(inner, 'pointerup', onPointerUp);
+    on(inner, 'pointercancel', endPress);
+    on(inner, 'dblclick', onDoubleClick);
     for (const type of ['touchstart', 'touchend', 'touchcancel']) {
-      on(type, onFingers, { passive: true });
+      on(inner, type, onFingers, { passive: true });
     }
-    on('touchmove', onTouchMove, { passive: false });
-    for (const type of ['gesturestart', 'gesturechange', 'gestureend']) on(type, onGesture);
+    on(inner, 'touchmove', onTouchMove, { passive: false });
 
     // The reader has started, so there is nothing left to show them, and no
     // click is still to come from the drag before.
@@ -572,6 +587,8 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
       if (!canZoomNow()) {
         zoomed = false;
         endPress();
+        // The end of either would go unheard.
+        pinch = gesture = null;
       }
       goal = zoomed ? clampScale(goal, range) : opening;
       if (zoomed && goal !== scale) announceSoon();

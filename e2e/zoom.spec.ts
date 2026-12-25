@@ -344,6 +344,29 @@ test.describe('zoom', () => {
     await expectSameFraction(page, at, before, 0.005);
   });
 
+  test('Ctrl + wheel over the buttons zooms the diagram and not the page', async ({ page }) => {
+    const { width } = await openFilling(page);
+    await dialog(page).evaluate((el) => {
+      const globals = window as unknown as { prevented: boolean[] };
+      globals.prevented = [];
+      el.addEventListener('wheel', (event) => globals.prevented.push(event.defaultPrevented));
+    });
+    const pill = await box(page, '.mermaid-lightbox-zoom');
+    await page.mouse.move(pill.x + pill.width / 2, pill.y + pill.height / 2);
+    // Without Ctrl it does nothing there, and the browser keeps it.
+    await page.mouse.wheel(0, -100);
+    const prevented = () =>
+      page.evaluate(() => (window as unknown as { prevented: boolean[] }).prevented);
+    await expect.poll(prevented).toEqual([false]);
+    await expect(group(page)).not.toHaveClass(/mermaid-lightbox-zoom-pulse/);
+    expect(Math.abs((await copyWidth(page)) - width)).toBeLessThan(0.5);
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -100);
+    await page.keyboard.up('Control');
+    await expectWidth(page, width * Math.exp(0.3));
+    expect(await prevented()).toEqual([false, true]);
+  });
+
   test('⌘ + wheel zooms too', async ({ page }) => {
     const { width } = await openFilling(page);
     const at = await pointIn(page, 0.5, 0.5);
@@ -445,6 +468,46 @@ test.describe('zoom', () => {
     await expect(inner(page)).not.toHaveClass(/mermaid-lightbox-pannable/);
   });
 
+  test('a drag stops a glide and moves the diagram from where it is', async ({ page }) => {
+    const { width } = await openFilling(page);
+    for (let steps = 1; steps <= 2; steps++) {
+      await button(page, 'Zoom in').click();
+      await expectWidth(page, width * 1.25 ** steps);
+    }
+    const from = await pointIn(page, 0.6, 0.6);
+    await page.mouse.move(from.x, from.y);
+    await page.evaluate(() =>
+      document.querySelector<HTMLElement>('.mermaid-lightbox-zoom-in')!.click(),
+    );
+    await page.mouse.down();
+    await page.mouse.move(from.x - 10, from.y);
+    await expect(inner(page)).toHaveClass(/mermaid-lightbox-panning/);
+    const start = { ...(await scrolled(page)), width: await copyWidth(page) };
+    await page.mouse.move(from.x - 110, from.y - 50);
+    // Longer than the glide would have gone on for.
+    await page.waitForTimeout(400);
+    const end = { ...(await scrolled(page)), width: await copyWidth(page) };
+    expect(end.width).toBe(start.width);
+    expect(Math.abs(end.left - start.left - 100)).toBeLessThanOrEqual(2);
+    expect(Math.abs(end.top - start.top - 50)).toBeLessThanOrEqual(2);
+    await page.mouse.up();
+  });
+
+  test('a drag keeps what something else scrolled on the way', async ({ page }) => {
+    await openPannable(page);
+    const from = await pointIn(page, 0.6, 0.6);
+    await dragBy(page, from, -20, 0);
+    const before = await scrolled(page);
+    // As a wheel does. Not with one, as WebKit can drop a wheel that comes in the
+    // same frame as a scroll from a script, which the drag has just made.
+    await inner(page).evaluate((el) => el.scrollBy(0, 40));
+    await page.mouse.move(from.x - 30, from.y);
+    const after = await scrolled(page);
+    expect(Math.abs(after.left - before.left - 10)).toBeLessThanOrEqual(2);
+    expect(Math.abs(after.top - before.top - 40)).toBeLessThanOrEqual(2);
+    await page.mouse.up();
+  });
+
   test('a press that is released outside the content does not stick', async ({ page }) => {
     await openPannable(page);
     const before = await scrolled(page);
@@ -544,25 +607,28 @@ test.describe('zoom', () => {
     test.skip(browserName !== 'chromium', 'only Chromium can be made to draw them');
     // Playwright hides the scrollbars of the browser it shares between tests.
     const browser = await playwright.chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
-    const page = await browser.newPage({ baseURL: baseURL!, reducedMotion: 'reduce' });
-    await openHarness(page, mermaidMajor);
-    await page.addStyleTag({
-      content: `::-webkit-scrollbar { width: 12px; height: 12px; background: #ddd }
+    try {
+      const page = await browser.newPage({ baseURL: baseURL!, reducedMotion: 'reduce' });
+      await openHarness(page, mermaidMajor);
+      await page.addStyleTag({
+        content: `::-webkit-scrollbar { width: 12px; height: 12px; background: #ddd }
         ::-webkit-scrollbar-thumb { background: #888 }`,
-    });
-    await page.setViewportSize({ width: 390, height: 844 });
-    await openZoomed(page, WIDE_FLOWCHART);
-    await expect(inner(page)).toHaveClass(/mermaid-lightbox-pannable/);
-    expect(await scrollbarHeight(page)).toBe(12);
-    await expect(inner(page)).not.toHaveAttribute('data-more');
+      });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await openZoomed(page, WIDE_FLOWCHART);
+      await expect(inner(page)).toHaveClass(/mermaid-lightbox-pannable/);
+      expect(await scrollbarHeight(page)).toBe(12);
+      await expect(inner(page)).not.toHaveAttribute('data-more');
 
-    const view = await box(page, '.mermaid-lightbox-inner');
-    await dragBy(page, { x: view.x + 20, y: view.y + view.height - 6 }, 60, 0);
-    // The other way from a drag on the content, and further than the mouse went.
-    await expect.poll(async () => (await scrolled(page)).left).toBeGreaterThan(60);
-    await expect(inner(page)).not.toHaveClass(/mermaid-lightbox-panning/);
-    await page.mouse.up();
-    await browser.close();
+      const view = await box(page, '.mermaid-lightbox-inner');
+      await dragBy(page, { x: view.x + 20, y: view.y + view.height - 6 }, 60, 0);
+      // The other way from a drag on the content, and further than the mouse went.
+      await expect.poll(async () => (await scrolled(page)).left).toBeGreaterThan(60);
+      await expect(inner(page)).not.toHaveClass(/mermaid-lightbox-panning/);
+      await page.mouse.up();
+    } finally {
+      await browser.close();
+    }
   });
 
   /** Keep the furthest the content scrolls from now on in `window.furthest`. */

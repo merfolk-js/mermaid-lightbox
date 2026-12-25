@@ -7,8 +7,8 @@ const BUDGETS = {
   'mermaid-lightbox.js': 6000,
   'mermaid-lightbox.iife.js': 5500,
   'style.css': 2750,
-  'zoom.js': 3650,
-  'zoom.iife.js': 3300,
+  'zoom.js': 3750,
+  'zoom.iife.js': 3400,
   'zoom.css': 2100,
 };
 
