@@ -1,6 +1,6 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type LightboxHandle, enhanceMermaid } from '../src/index';
+import { type LightboxHandle, enhanceLightbox, enhanceMermaid } from '../src/index';
 import { type ZoomOptions, zoom } from '../src/zoom';
 
 const diagram = (id: string) =>
@@ -142,6 +142,53 @@ describe('zoom: the keys', () => {
     open();
     expect(press('a').defaultPrevented).toBe(false);
     expect(width()).toBe(75);
+  });
+});
+
+describe('zoom: typing in the enlarged content', () => {
+  /** Open content that has form controls and editable text, zoomed in a step. */
+  function openForm() {
+    document.body.innerHTML = `<div class="form">
+      <input><textarea></textarea><select><option>1</option></select>
+      <p contenteditable="true"><b>text</b></p><i>plain</i>
+    </div>`;
+    const form = document.querySelector<HTMLElement>('.form')!;
+    form.getBoundingClientRect = () => ({ width: 100, height: 50 }) as DOMRect;
+    const lightbox = enhanceLightbox({ selector: '.form', minScale: 0.75, zoom: zoom() });
+    lightbox.open(form);
+    const copy = lightbox.dialog.querySelector<HTMLElement>('.form')!;
+    const zoomIn = lightbox.dialog.querySelector<HTMLElement>('.mermaid-lightbox-zoom-in')!;
+    zoomIn.click();
+    return { lightbox, copy, zoomIn, width: () => parseFloat(copy.style.width) };
+  }
+  const pressOn = (target: Element, key: string) => {
+    const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+    target.dispatchEvent(event);
+    return event;
+  };
+
+  it.each(['input', 'textarea', 'select', '[contenteditable]', '[contenteditable] b'])(
+    'leaves the keys to %s',
+    (selector) => {
+      const { lightbox, copy, width } = openForm();
+      const field = copy.querySelector(selector)!;
+      for (const key of ['0', '+', '=', '-']) {
+        expect(pressOn(field, key).defaultPrevented, key).toBe(false);
+        expect(width(), key).toBeCloseTo(93.75);
+      }
+      lightbox.destroy();
+    },
+  );
+
+  it('still zooms from the dialog, a zoom button and the rest of the content', () => {
+    const { lightbox, copy, zoomIn, width } = openForm();
+    for (const target of [lightbox.dialog, zoomIn, copy.querySelector('i')!]) {
+      expect(pressOn(target, '0').defaultPrevented).toBe(true);
+      expect(width()).toBe(75);
+      expect(pressOn(target, '+').defaultPrevented).toBe(true);
+      expect(width()).toBeCloseTo(93.75);
+    }
+    lightbox.destroy();
   });
 });
 

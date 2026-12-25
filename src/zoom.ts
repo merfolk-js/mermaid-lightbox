@@ -194,9 +194,15 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
       if (range) zoomTo(range.fit, undefined, undefined, true);
     };
 
+    /** Whether a key pressed on `el` types into it or changes its value. */
+    const takesTyping = (el: HTMLElement) =>
+      el.isContentEditable || el.closest('input, select, textarea') !== null;
+
     const onKey = (event: KeyboardEvent) => {
       // With a modifier these are the browser's own zoom.
       if (event.ctrlKey || event.metaKey || event.altKey || !canZoomNow()) return;
+      // The enlarged content can be a copy of anything, form controls included.
+      if (takesTyping(event.target as HTMLElement)) return;
       if (event.key === '+' || event.key === '=') zoomIn();
       else if (event.key === '-') zoomOut();
       else if (event.key === '0') zoomToFit();
