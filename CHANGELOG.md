@@ -2,8 +2,6 @@
 
 ## Unreleased
 
-## 0.10.0
-
 - Zoom in the enlarged view, as an opt-in add-on: import `zoom` from `@merfolk-js/mermaid-lightbox/zoom` and load `@merfolk-js/mermaid-lightbox/zoom.css`. It adds pinch, Ctrl or ⌘ + wheel, drag, double-click, the `+`, `-` and `0` keys and three buttons. A plain wheel still scrolls, and so do the arrow, page, Home and End keys. With zoom on, text in the enlarged view can't be selected. A script tag can load `dist/zoom.iife.js`, which defines `MermaidLightboxZoom`. A page that doesn't import it gets none of it.
 - `enhanceMermaid()`, `enhanceImages()` and `enhanceLightbox()` take a `zoom` option.
 - The zoom buttons show their names above them on hover and keyboard focus. `zoom({ tooltips: false })` uses the browser's own tooltips.
