@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { CDPSession, Page } from '@playwright/test';
 import {
   FLOWCHART,
   WIDE_FLOWCHART,
@@ -30,11 +30,73 @@ const copyWidth = async (page: Page) => (await copyBox(page)).width;
 const expectWidth = (page: Page, width: number) =>
   expect.poll(async () => Math.abs((await copyWidth(page)) - width)).toBeLessThan(0.5);
 
+interface Point {
+  x: number;
+  y: number;
+}
+
+/** The client point at fractions of the scrolling element's width and height. */
+async function pointIn(page: Page, fx: number, fy: number): Promise<Point> {
+  const view = await box(page, '.mermaid-lightbox-inner');
+  // Whole pixels, as some engines round the position of a mouse event.
+  return { x: Math.round(view.x + view.width * fx), y: Math.round(view.y + view.height * fy) };
+}
+
 /** The client point at the middle of the scrolling element. */
 async function middle(page: Page) {
   const view = await box(page, '.mermaid-lightbox-inner');
   return { x: view.x + view.width / 2, y: view.y + view.height / 2 };
 }
+
+/** The point of the diagram at a client point, as fractions of its width and height. */
+async function fractionAt(page: Page, { x, y }: Point) {
+  const copy = await copyBox(page);
+  return { fx: (x - copy.x) / copy.width, fy: (y - copy.y) / copy.height };
+}
+
+async function expectSameFraction(
+  page: Page,
+  at: Point,
+  before: { fx: number; fy: number },
+  within: number,
+) {
+  const after = await fractionAt(page, at);
+  expect(Math.abs(after.fx - before.fx)).toBeLessThan(within);
+  expect(Math.abs(after.fy - before.fy)).toBeLessThan(within);
+}
+
+const inner = (page: Page) => page.locator('.mermaid-lightbox-inner');
+/** The height that a classic scrollbar takes from the scrolling element. */
+const scrollbarHeight = (page: Page) =>
+  inner(page).evaluate((el) => (el as HTMLElement).offsetHeight - el.clientHeight);
+const scrolled = (page: Page) =>
+  inner(page).evaluate((el) => ({ left: el.scrollLeft, top: el.scrollTop }));
+
+/** Drag with the left button held, ending before the release. */
+async function dragBy(page: Page, from: Point, dx: number, dy: number) {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + dx / 2, from.y + dy / 2);
+  await page.mouse.move(from.x + dx, from.y + dy);
+}
+
+/** Count the animations that start on the buttons from now on, by name. */
+const watchAnimations = (page: Page) =>
+  group(page).evaluate((el) => {
+    const names: string[] = [];
+    (window as unknown as { started: string[] }).started = names;
+    el.addEventListener('animationstart', (event) =>
+      names.push((event as AnimationEvent).animationName),
+    );
+  });
+const startedAnimations = (page: Page) =>
+  page.evaluate(() => (window as unknown as { started: string[] }).started);
+
+/** Four rows of boxes: enough height and width to move about in both directions. */
+const GRID = `flowchart LR
+  ${[0, 1, 2, 3]
+    .map((row) => [0, 1, 2, 3, 4].map((col) => `N${row}${col}[Step ${row}${col}]`).join(' --> '))
+    .join('\n  ')}`;
 
 /** Zoom in a step, and check that the content in the middle of the view stays there. */
 async function expectZoomInKeepsMiddle(page: Page) {
@@ -76,6 +138,40 @@ test.describe('zoom', () => {
     await enhanceWithZoom(page);
     await page.locator('.mermaid-enlarge').click();
     await expect(group(page)).toBeVisible();
+  }
+
+  /**
+   * Open `source` in a window whose view is exactly the diagram's natural size,
+   * so that it opens at fit, at a scale of 1, with no space around it. Any
+   * point of it can then stay where it is as it grows.
+   */
+  async function openFilling(page: Page, source = GRID) {
+    await addDiagrams(page, [source]);
+    const natural = await page.locator('pre.mermaid > svg').evaluate((svg) => {
+      const [, , width, height] = svg.getAttribute('viewBox')!.split(' ').map(Number);
+      return { width: width!, height: height! };
+    });
+    await enhanceWithZoom(page);
+    await page.locator('.mermaid-enlarge').click();
+    const view = await box(page, '.mermaid-lightbox-inner');
+    const viewport = page.viewportSize()!;
+    await page.setViewportSize({
+      width: Math.ceil(viewport.width - view.width + natural.width),
+      height: Math.ceil(viewport.height - view.height + natural.height),
+    });
+    await expectWidth(page, natural.width);
+    await expect(button(page, 'Fit to view')).toHaveAttribute('aria-disabled', 'true');
+    return natural;
+  }
+
+  /** `openFilling()`, then two steps in: more to see on every side. */
+  async function openPannable(page: Page, source = GRID) {
+    // Without a glide, which would still be scrolling it.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const natural = await openFilling(page, source);
+    await button(page, 'Zoom in').click();
+    await button(page, 'Zoom in').click();
+    await expectWidth(page, natural.width * 1.25 ** 2);
   }
 
   test('shows three named buttons at the bottom centre of the panel', async ({ page }) => {
@@ -233,5 +329,461 @@ test.describe('zoom', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.keyboard.press('+');
     expect(await copyBox(page)).toEqual(plain.copy);
+  });
+
+  test('Ctrl + wheel zooms at the pointer', async ({ page }) => {
+    const { width } = await openFilling(page);
+    const at = await pointIn(page, 0.7, 0.35);
+    const before = await fractionAt(page, at);
+    await page.mouse.move(at.x, at.y);
+    await page.keyboard.down('Control');
+    for (let i = 0; i < 3; i++) await page.mouse.wheel(0, -100);
+    await page.keyboard.up('Control');
+    // Each wheel event counts for at most 30 of its 100.
+    await expectWidth(page, width * Math.exp(0.9));
+    await expectSameFraction(page, at, before, 0.005);
+  });
+
+  test('⌘ + wheel zooms too', async ({ page }) => {
+    const { width } = await openFilling(page);
+    const at = await pointIn(page, 0.5, 0.5);
+    const prevented = await inner(page).evaluate((el, { x, y }) => {
+      const event = new WheelEvent('wheel', {
+        deltaY: -20,
+        metaKey: true,
+        clientX: x,
+        clientY: y,
+        bubbles: true,
+        cancelable: true,
+      });
+      el.dispatchEvent(event);
+      return event.defaultPrevented;
+    }, at);
+    expect(prevented).toBe(true);
+    await expectWidth(page, width * Math.exp(0.2));
+  });
+
+  test('a plain wheel with nothing to scroll pulses the buttons once', async ({ page }) => {
+    const { width } = await openFilling(page);
+    // The buttons have to have risen in, or that is one of the animations seen.
+    await group(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    await watchAnimations(page);
+    const at = await pointIn(page, 0.5, 0.5);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.wheel(0, 100);
+    await expect(group(page)).toHaveClass(/mermaid-lightbox-zoom-pulse/);
+    await page.mouse.wheel(0, 100);
+    // Once it is over, neither the second wheel nor the rise has started anything.
+    await expect(group(page)).not.toHaveClass(/mermaid-lightbox-zoom-pulse/);
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+    expect(await startedAnimations(page)).toEqual(['mermaid-lightbox-zoom-pulse']);
+    expect(Math.abs((await copyWidth(page)) - width)).toBeLessThan(0.5);
+    // And it can pulse again.
+    await page.mouse.wheel(0, 100);
+    await expect(group(page)).toHaveClass(/mermaid-lightbox-zoom-pulse/);
+  });
+
+  test('with reduced motion the pulse is a ring that fades, and nothing moves', async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openFilling(page);
+    const before = await box(page, '.mermaid-lightbox-zoom');
+    const at = await pointIn(page, 0.5, 0.5);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.wheel(0, 100);
+    await expect(group(page)).toHaveClass(/mermaid-lightbox-zoom-pulse/);
+    const during = await group(page).evaluate((el) => {
+      const [animation] = el.getAnimations() as CSSAnimation[];
+      animation!.pause();
+      // Where the full pulse is at its largest.
+      animation!.currentTime = 210;
+      const { x, y, width, height } = el.getBoundingClientRect();
+      const { boxShadow } = getComputedStyle(el);
+      return { name: animation!.animationName, box: { x, y, width, height }, boxShadow };
+    });
+    expect(during.name).toBe('mermaid-lightbox-zoom-ring');
+    expect(during.box).toEqual(before);
+    // The ring is the shadow with no blur.
+    expect(during.boxShadow).toMatch(/0px 0px 0px 6px/);
+  });
+
+  test('a plain wheel on a zoomed diagram scrolls it', async ({ page }) => {
+    await openPannable(page);
+    const width = await copyWidth(page);
+    await watchAnimations(page);
+    const before = await scrolled(page);
+    const at = await pointIn(page, 0.5, 0.5);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.wheel(0, 40);
+    await expect.poll(async () => (await scrolled(page)).top).toBeGreaterThan(before.top);
+    expect(await copyWidth(page)).toBe(width);
+    expect(await startedAnimations(page)).toEqual([]);
+  });
+
+  test('dragging with the mouse moves the diagram', async ({ page }) => {
+    await openPannable(page);
+    await expect(inner(page)).toHaveClass(/mermaid-lightbox-pannable/);
+    await expect(inner(page)).toHaveCSS('cursor', 'grab');
+
+    const before = await scrolled(page);
+    await dragBy(page, await pointIn(page, 0.6, 0.6), -100, -50);
+    await expect(inner(page)).toHaveCSS('cursor', 'grabbing');
+    const after = await scrolled(page);
+    expect(Math.abs(after.left - before.left - 100)).toBeLessThanOrEqual(2);
+    expect(Math.abs(after.top - before.top - 50)).toBeLessThanOrEqual(2);
+    await page.mouse.up();
+    await expect(inner(page)).toHaveCSS('cursor', 'grab');
+    // Moving on without the button leaves it where it is.
+    const { x, y } = await pointIn(page, 0.3, 0.3);
+    await page.mouse.move(x, y);
+    expect(await scrolled(page)).toEqual(after);
+    // Nothing to move once it fits again.
+    await button(page, 'Fit to view').click();
+    await expect(inner(page)).not.toHaveClass(/mermaid-lightbox-pannable/);
+  });
+
+  test('a press that is released outside the content does not stick', async ({ page }) => {
+    await openPannable(page);
+    const before = await scrolled(page);
+    const view = await box(page, '.mermaid-lightbox-inner');
+    // Too short to be a drag, so nothing has captured the pointer.
+    const x = Math.round(view.x + view.width / 2);
+    await page.mouse.move(x, Math.ceil(view.y) + 1);
+    await page.mouse.down();
+    await page.mouse.move(x, Math.floor(view.y) - 2);
+    await page.mouse.up();
+    await page.mouse.move(x, Math.round(view.y + view.height / 2));
+    await page.mouse.move(x + 30, Math.round(view.y + view.height / 2) + 30);
+    expect(await scrolled(page)).toEqual(before);
+    await expect(inner(page)).toHaveCSS('cursor', 'grab');
+  });
+
+  test('a drag that ends over the backdrop leaves the dialog open', async ({ page }) => {
+    await openPannable(page);
+    const from = await pointIn(page, 0.5, 0.5);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x - 50, from.y - 50);
+    await page.mouse.move(6, 6);
+    await page.mouse.up();
+    // The click, if the browser makes one of this, has come by the next frame.
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+    await expect(dialog(page)).toBeVisible();
+    // The next click there is one, whether or not the drag ended with a click.
+    await page.mouse.click(6, 6);
+    await expect(dialog(page)).toBeHidden();
+  });
+
+  test('a drag that starts on a link does not follow it, and a click does', async ({ page }) => {
+    await openPannable(page, `${GRID}\n  click N11 href "#followed"`);
+    const link = await box(page, '.mermaid-lightbox-inner svg a .node, .mermaid-lightbox-inner a');
+    const on = { x: link.x + link.width / 2, y: link.y + link.height / 2 };
+    const before = await scrolled(page);
+    // Engines differ in what they send the click after a drag to, so count any.
+    await inner(page).evaluate((el) => {
+      const globals = window as unknown as { clicks: number };
+      globals.clicks = 0;
+      el.addEventListener('click', () => globals.clicks++);
+    });
+    const clicks = () => page.evaluate(() => (window as unknown as { clicks: number }).clicks);
+    await dragBy(page, on, -40, -20);
+    await page.mouse.up();
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+    expect(await page.evaluate(() => location.hash)).toBe('');
+    expect(await clicks()).toBe(0);
+    // It moved the diagram, so it was the drag that kept the link from being followed.
+    expect((await scrolled(page)).left).toBeGreaterThan(before.left);
+    await page.mouse.click(on.x - 40, on.y - 20);
+    await expect.poll(() => page.evaluate(() => location.hash)).toBe('#followed');
+    expect(await clicks()).toBe(1);
+  });
+
+  test('double-click goes to twice fit at the pointer, and back', async ({ page }) => {
+    const { width } = await openFilling(page);
+    const at = await pointIn(page, 0.7, 0.35);
+    const before = await fractionAt(page, at);
+    await page.mouse.dblclick(at.x, at.y);
+    await expectWidth(page, width * 2);
+    await expectSameFraction(page, at, before, 0.005);
+    await page.mouse.dblclick(at.x, at.y);
+    await expectWidth(page, width);
+  });
+
+  test('fades the edges that have more beyond them', async ({ page }) => {
+    // Without the nudge, which would scroll it.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openZoomed(page, WIDE_FLOWCHART);
+    test.skip((await scrollbarHeight(page)) > 1, 'classic scrollbars already show there is more');
+    await expect(inner(page)).toHaveAttribute('data-more', 'right');
+    await inner(page).evaluate((el) => el.scrollBy(100, 0));
+    await expect(inner(page)).toHaveAttribute('data-more', 'left right');
+    await inner(page).evaluate((el) => el.scrollBy(el.scrollWidth, 0));
+    await expect(inner(page)).toHaveAttribute('data-more', 'left');
+    await button(page, 'Fit to view').click();
+    await expect(inner(page)).not.toHaveAttribute('data-more');
+  });
+
+  test('fades the other edge on a page that reads right to left', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => (document.documentElement.dir = 'rtl'));
+    await openZoomed(page, WIDE_FLOWCHART);
+    await expect(inner(page)).toHaveAttribute('data-more', 'left');
+  });
+
+  test('leaves classic scrollbars to show there is more, and to be dragged', async ({
+    playwright,
+    browserName,
+    baseURL,
+    mermaidMajor,
+  }) => {
+    test.skip(browserName !== 'chromium', 'only Chromium can be made to draw them');
+    // Playwright hides the scrollbars of the browser it shares between tests.
+    const browser = await playwright.chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
+    const page = await browser.newPage({ baseURL: baseURL!, reducedMotion: 'reduce' });
+    await openHarness(page, mermaidMajor);
+    await page.addStyleTag({
+      content: `::-webkit-scrollbar { width: 12px; height: 12px; background: #ddd }
+        ::-webkit-scrollbar-thumb { background: #888 }`,
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openZoomed(page, WIDE_FLOWCHART);
+    await expect(inner(page)).toHaveClass(/mermaid-lightbox-pannable/);
+    expect(await scrollbarHeight(page)).toBe(12);
+    await expect(inner(page)).not.toHaveAttribute('data-more');
+
+    const view = await box(page, '.mermaid-lightbox-inner');
+    await dragBy(page, { x: view.x + 20, y: view.y + view.height - 6 }, 60, 0);
+    // The other way from a drag on the content, and further than the mouse went.
+    await expect.poll(async () => (await scrolled(page)).left).toBeGreaterThan(60);
+    await expect(inner(page)).not.toHaveClass(/mermaid-lightbox-panning/);
+    await page.mouse.up();
+    await browser.close();
+  });
+
+  /** Keep the furthest the content scrolls from now on in `window.furthest`. */
+  const watchScroll = (page: Page) =>
+    inner(page).evaluate((el) => {
+      const globals = window as unknown as { furthest: number };
+      globals.furthest = 0;
+      el.addEventListener('scroll', () => {
+        globals.furthest = Math.max(globals.furthest, el.scrollLeft);
+      });
+    });
+  const furthest = (page: Page) =>
+    page.evaluate(() => (window as unknown as { furthest: number }).furthest);
+
+  test('nudges content that opens larger than the view, once', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await addDiagrams(page, [WIDE_FLOWCHART]);
+    await enhanceWithZoom(page);
+    await watchScroll(page);
+    await page.locator('.mermaid-enlarge').click();
+    await expect.poll(() => furthest(page)).toBeGreaterThan(40);
+    await expect.poll(async () => (await scrolled(page)).left).toBe(0);
+    expect(await furthest(page)).toBeLessThanOrEqual(48);
+  });
+
+  test('does not nudge with reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await addDiagrams(page, [WIDE_FLOWCHART]);
+    await enhanceWithZoom(page);
+    await watchScroll(page);
+    await page.locator('.mermaid-enlarge').click();
+    // Longer than the 650 ms before a nudge and the 900 ms it takes.
+    await page.waitForTimeout(2000);
+    expect(await furthest(page)).toBe(0);
+  });
+
+  test("the reader's first input calls off the nudge", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await addDiagrams(page, [WIDE_FLOWCHART]);
+    await enhanceWithZoom(page);
+    await watchScroll(page);
+    // In the page, so that the key comes before the nudge however slow the machine.
+    await page.evaluate(() => {
+      document.querySelector<HTMLElement>('.mermaid-enlarge')!.click();
+      document
+        .querySelector('dialog')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', bubbles: true }));
+    });
+    await page.waitForTimeout(2000);
+    expect(await furthest(page)).toBe(0);
+  });
+
+  test('a glide cut short by closing does not reach the next diagram', async ({ page }) => {
+    await addDiagrams(page, [GRID, FLOWCHART]);
+    await enhanceWithZoom(page);
+    const enlarge = page.locator('.mermaid-enlarge');
+    await enlarge.nth(1).click();
+    const opening = await copyWidth(page);
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toBeHidden();
+    await enlarge.nth(0).click();
+    // All in one task, so the glide has not ended.
+    await page.evaluate(() => {
+      document.querySelector<HTMLElement>('.mermaid-lightbox-zoom-in')!.click();
+      document.querySelector<HTMLElement>('.mermaid-lightbox-close')!.click();
+      document.querySelectorAll<HTMLElement>('.mermaid-enlarge')[1]!.click();
+    });
+    await page.waitForTimeout(1000);
+    expect(await copyWidth(page)).toBeCloseTo(opening, 1);
+    expect((await scrolled(page)).left).toBe(0);
+  });
+
+  test('a nudge cut short by closing does not go on in the next opening', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openZoomed(page, WIDE_FLOWCHART);
+    const seen = await page.evaluate(async () => {
+      const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+      const inner = document.querySelector('.mermaid-lightbox-inner')!;
+      while (inner.scrollLeft < 5) await frame();
+      // Not with the button, as a press of that is input, which stops a nudge anyway.
+      document.querySelector('dialog')!.close();
+      document.querySelector<HTMLElement>('.mermaid-enlarge')!.click();
+      const start = performance.now();
+      const seen: number[] = [];
+      for (;;) {
+        await frame();
+        const { scrollLeft } = inner;
+        // The new opening's own nudge starts at 650 ms.
+        if (performance.now() - start > 600) return seen;
+        seen.push(scrollLeft);
+      }
+    });
+    expect(seen.length).toBeGreaterThan(0);
+    expect(Math.max(...seen)).toBe(0);
+  });
+
+  test("Safari's gesture events zoom", async ({ page }) => {
+    const { width } = await openFilling(page);
+    const at = await pointIn(page, 0.7, 0.35);
+    const before = await fractionAt(page, at);
+    // No test engine makes these, so they are made by hand.
+    const gesture = (type: string, scale?: number) =>
+      inner(page).evaluate(
+        (el, { type, scale, x, y }) => {
+          const event = new Event(type, { bubbles: true, cancelable: true });
+          el.dispatchEvent(Object.assign(event, { scale, clientX: x, clientY: y }));
+          return event.defaultPrevented;
+        },
+        { type, scale, ...at },
+      );
+    expect(await gesture('gesturestart', 1)).toBe(true);
+    expect(await gesture('gesturechange', 1.5)).toBe(true);
+    await expectWidth(page, width * 1.5);
+    // One without a scale is ignored.
+    await gesture('gesturechange');
+    await expectWidth(page, width * 1.5);
+    expect(await gesture('gestureend', 1.5)).toBe(true);
+    await expectSameFraction(page, at, before, 0.005);
+    await gesture('gesturechange', 3);
+    await expectWidth(page, width * 1.5);
+  });
+
+  test('an image stops at its natural size', async ({ page }) => {
+    await page.evaluate(async () => {
+      const globals = window as unknown as {
+        MermaidLightbox: { enhanceImages(options?: object): unknown };
+        MermaidLightboxZoom: { zoom(): unknown };
+        images?: unknown;
+      };
+      const img = document.createElement('img');
+      img.alt = 'A teal square';
+      img.style.maxWidth = '100%';
+      img.src = `data:image/svg+xml,${encodeURIComponent(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000"><rect width="1600" height="1000" fill="teal"/></svg>',
+      )}`;
+      document.getElementById('main')!.replaceChildren(img);
+      await img.decode();
+      globals.images = globals.MermaidLightbox.enhanceImages({
+        zoom: globals.MermaidLightboxZoom.zoom(),
+      });
+    });
+    await page.getByRole('button', { name: 'Enlarge image: A teal square' }).click();
+    expect(await copyWidth(page)).toBeLessThan(1300);
+    const at = await pointIn(page, 0.5, 0.5);
+    await page.mouse.move(at.x, at.y);
+    await page.keyboard.down('Control');
+    for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -100);
+    await page.keyboard.up('Control');
+    await expectWidth(page, 1600);
+    await expect(button(page, 'Zoom in')).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  test.describe('touch', () => {
+    test.use({ hasTouch: true });
+    test.skip(({ browserName }) => browserName !== 'chromium', 'only Chromium sends real touches');
+
+    type TouchType = 'touchStart' | 'touchMove' | 'touchEnd';
+    const touch = (session: CDPSession, type: TouchType, points: Point[]) =>
+      session.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: points.map((point, id) => ({ ...point, id })),
+      });
+
+    test('two fingers zoom about the point between them', async ({ page }) => {
+      const { width } = await openFilling(page);
+      const session = await page.context().newCDPSession(page);
+      const at = await pointIn(page, 0.6, 0.4);
+      const before = await fractionAt(page, at);
+      const apart = (distance: number) => [
+        { x: at.x - distance / 2, y: at.y },
+        { x: at.x + distance / 2, y: at.y },
+      ];
+      await touch(session, 'touchStart', apart(80));
+      for (let distance = 90; distance <= 160; distance += 10) {
+        await touch(session, 'touchMove', apart(distance));
+      }
+      await touch(session, 'touchEnd', []);
+      await expectWidth(page, width * 2);
+      await expectSameFraction(page, at, before, 0.006);
+    });
+
+    test('one finger scrolls', async ({ page }) => {
+      await openPannable(page);
+      const session = await page.context().newCDPSession(page);
+      const width = await copyWidth(page);
+      const { left } = await scrolled(page);
+      const at = await pointIn(page, 0.6, 0.5);
+      await touch(session, 'touchStart', [at]);
+      for (let moved = 10; moved <= 80; moved += 10) {
+        await touch(session, 'touchMove', [{ x: at.x - moved, y: at.y }]);
+      }
+      await touch(session, 'touchEnd', []);
+      await expect.poll(async () => (await scrolled(page)).left).toBeGreaterThan(left + 30);
+      expect(await copyWidth(page)).toBe(width);
+    });
+
+    test('a double-tap toggles exactly once', async ({ page }) => {
+      const { width } = await openFilling(page);
+      const session = await page.context().newCDPSession(page);
+      const at = await pointIn(page, 0.6, 0.4);
+      // Timed by the events' own clock, so a slow machine can't pull the taps apart.
+      const start = Date.now() / 1000;
+      const tap = async (after: number) => {
+        for (const [type, time] of [
+          ['touchStart', after],
+          ['touchEnd', after + 0.03],
+        ] as const) {
+          await session.send('Input.dispatchTouchEvent', {
+            type,
+            touchPoints: type === 'touchStart' ? [at] : [],
+            timestamp: start + time,
+          });
+        }
+      };
+      await tap(0);
+      await tap(0.09);
+      await expectWidth(page, width * 2);
+      // Time for a `dblclick` of the same taps to undo it, were it not ignored.
+      await page.waitForTimeout(600);
+      await expectWidth(page, width * 2);
+    });
   });
 });

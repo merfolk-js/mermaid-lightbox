@@ -1,5 +1,12 @@
 import type { LightboxShown, LightboxZoom } from './lightbox';
-import { type ZoomRange, canZoom, clampScale, stepScale, zoomRange } from './zoom-scale';
+import {
+  type ZoomRange,
+  canZoom,
+  clampScale,
+  stepScale,
+  toggleScale,
+  zoomRange,
+} from './zoom-scale';
 
 export interface ZoomText {
   /** Accessible name of the group of buttons. */
@@ -39,11 +46,64 @@ const SAME_SCALE = 0.0005;
 /** Close enough to fit that the fit button would seem to do nothing. */
 const AT_FIT = 0.005;
 
+/** The most one wheel event counts for. A mouse wheel sends far more than a trackpad pinch. */
+const WHEEL_MOST = 30;
+
+/** Further than this, in pixels, a press of the mouse is a drag and not a click. */
+const DRAG_SLOP = 4;
+
+/** What counts as a tap, and as two of them, in milliseconds and pixels. */
+const TAP_TIME = 300;
+const TAP_SLOP = 12;
+const DOUBLE_TAP_TIME = 320;
+const DOUBLE_TAP_SLOP = 40;
+
+/** A finger that lifts this soon after a pinch is the end of it, not a tap. */
+const AFTER_PINCH = 400;
+
+/** Some browsers follow a double-tap with a `dblclick`, which comes within this time. */
+const AFTER_DOUBLE_TAP = 500;
+
+/** The slide that shows there is more: when it starts, how long it takes and how far it goes. */
+const NUDGE_DELAY = 650;
+const NUDGE = 900;
+const NUDGE_DISTANCE = 48;
+
+/** The least time between two pulses. The animation itself is shorter. */
+const PULSE_EVERY = 1500;
+
+const PULSE_CLASS = 'mermaid-lightbox-zoom-pulse';
+const PANNABLE_CLASS = 'mermaid-lightbox-pannable';
+const PANNING_CLASS = 'mermaid-lightbox-panning';
+
 /** A point of the content, as fractions of its width and height. */
 interface Anchor {
   fx: number;
   fy: number;
 }
+
+/** What a pinch started from. `distance` is between the fingers; a Safari gesture starts at 1. */
+interface Pinch {
+  distance: number;
+  scale: number;
+  anchor: Anchor | null;
+}
+
+/** Where and when a pointer went down or a tap landed, and the scroll position then. */
+interface Press {
+  id: number;
+  x: number;
+  y: number;
+  time: number;
+  left: number;
+  top: number;
+}
+
+/** Safari's trackpad pinch, which TypeScript's DOM types leave out. */
+type GestureEvent = MouseEvent & { scale: number };
+
+const distanceTo = (event: PointerEvent, from: Press) =>
+  Math.hypot(event.clientX - from.x, event.clientY - from.y);
 
 /**
  * Zoom for the enlarged view: pass `zoom()` as the `zoom` option of
@@ -66,8 +126,23 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
     let goal = 0;
     let zoomed = false;
 
-    let glideFrame = 0;
+    // What the reader's hands are doing. `dragged` is whether the click that
+    // ends a drag is still to come.
+    let press: Press | null = null;
+    let dragging = false;
+    let dragged = false;
+    let lastTap: Press | null = null;
+    let doubleTapTime = -Infinity;
+    let pinch: Pinch | null = null;
+    let pinchEndTime = -Infinity;
+    let gesture: Pinch | null = null;
+
+    let cancelGlide: (() => void) | undefined;
+    let cancelNudge: (() => void) | undefined;
+    let cuesFrame = 0;
     let levelTimer: ReturnType<typeof setTimeout> | undefined;
+    let nudgeTimer: ReturnType<typeof setTimeout> | undefined;
+    let pulseTimer: ReturnType<typeof setTimeout> | undefined;
 
     const addButton = (part: string, name: string, onPress: () => void) => {
       const button = doc.createElement('button');
@@ -107,15 +182,101 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
       }, SETTLE);
     };
 
-    const stopGlide = () => view.cancelAnimationFrame(glideFrame);
+    const prefersStill = () => view.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    /** Call `draw` each frame with how far through it is, up to 1. Returns how to stop. */
+    const animate = (duration: number, draw: (progress: number) => void) => {
+      const start = performance.now();
+      const step = (now: number) => {
+        const progress = Math.min(1, Math.max(0, (now - start) / duration));
+        draw(progress);
+        if (progress < 1) frame = view.requestAnimationFrame(step);
+      };
+      let frame = view.requestAnimationFrame(step);
+      return () => view.cancelAnimationFrame(frame);
+    };
+
+    const stopGlide = () => cancelGlide?.();
+
+    const stopNudge = () => {
+      view.clearTimeout(nudgeTimer);
+      cancelNudge?.();
+    };
+
+    const endPulse = () => {
+      view.clearTimeout(pulseTimer);
+      group.classList.remove(PULSE_CLASS);
+    };
+
+    const endPress = () => {
+      press = null;
+      if (!dragging) return;
+      dragging = false;
+      dragged = true;
+      inner.classList.remove(PANNING_CLASS);
+    };
 
     /** Back to how it is before anything opens. */
     const reset = () => {
       stopGlide();
+      stopNudge();
+      endPulse();
+      endPress();
+      view.cancelAnimationFrame(cuesFrame);
       view.clearTimeout(levelTimer);
       level.textContent = '';
-      shown = range = null;
-      zoomed = false;
+      shown = range = lastTap = pinch = gesture = null;
+      zoomed = dragged = false;
+    };
+
+    /** How far the content can scroll each way. */
+    const roomAcross = () => inner.scrollWidth - inner.clientWidth;
+    const roomDown = () => inner.scrollHeight - inner.clientHeight;
+
+    /** The sides with more of the content beyond them. */
+    const sidesWithMore = () => {
+      // The top border, as a scrollbar is never on that side to be counted in.
+      const borders = 2 * inner.clientTop;
+      const hasScrollbars =
+        inner.offsetWidth - inner.clientWidth - borders > 1 ||
+        inner.offsetHeight - inner.clientHeight - borders > 1;
+      // Scrollbars that take up space already show that there is more.
+      if (!shown || hasScrollbars) return [];
+      // From the boxes, as `scrollLeft` counts the other way in right-to-left pages.
+      const box = shown.node.getBoundingClientRect();
+      const seen = inner.getBoundingClientRect();
+      return [
+        ...(['left', 'top'] as const).filter((side) => box[side] < seen[side] - 1),
+        ...(['right', 'bottom'] as const).filter((side) => box[side] > seen[side] + 1),
+      ];
+    };
+
+    /** Set the cursor and the edge fades for where the content is scrolled to. */
+    const updateCues = () => {
+      const zoomable = canZoomNow();
+      inner.classList.toggle(PANNABLE_CLASS, zoomable && (roomAcross() > 1 || roomDown() > 1));
+      const more = zoomable ? sidesWithMore().join(' ') : '';
+      if (more) inner.dataset.more = more;
+      else delete inner.dataset.more;
+    };
+
+    /** Slide the content a little way and back, to show that it goes on. */
+    const nudge = () => {
+      const across = roomAcross() > 1;
+      const room = across ? roomAcross() : roomDown();
+      if (prefersStill() || !canZoomNow() || room <= 1) return;
+      const rightToLeft = across && view.getComputedStyle(inner).direction === 'rtl';
+      const distance = Math.min(NUDGE_DISTANCE, room) * (rightToLeft ? -1 : 1);
+      cancelNudge = animate(NUDGE, (progress) => {
+        inner[across ? 'scrollLeft' : 'scrollTop'] = distance * Math.sin(progress * Math.PI);
+      });
+    };
+
+    /** Draw the eye to the buttons. The class stays on until the next pulse is allowed. */
+    const pulse = () => {
+      if (group.classList.contains(PULSE_CLASS)) return;
+      group.classList.add(PULSE_CLASS);
+      pulseTimer = view.setTimeout(endPulse, PULSE_EVERY);
     };
 
     /** Client (x, y), or the middle of the view for whichever isn't given. */
@@ -140,11 +301,13 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
       node.style.height = `${natural.height * next}px`;
       if (next !== scale) announceSoon();
       scale = next;
-      if (!anchor) return;
-      const box = node.getBoundingClientRect();
-      const point = viewPoint(x, y);
-      inner.scrollLeft += box.left + anchor.fx * box.width - point.x;
-      inner.scrollTop += box.top + anchor.fy * box.height - point.y;
+      if (anchor) {
+        const box = node.getBoundingClientRect();
+        const point = viewPoint(x, y);
+        inner.scrollLeft += box.left + anchor.fx * box.width - point.x;
+        inner.scrollTop += box.top + anchor.fy * box.height - point.y;
+      }
+      updateCues();
     };
 
     /**
@@ -159,7 +322,8 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
       glide = false,
       anchor: Anchor | null = anchorAt(x, y),
     ) => {
-      if (!range || !canZoomNow()) return;
+      // A pinch that starts from no distance has no scale to go to.
+      if (!range || !canZoomNow() || !Number.isFinite(target)) return;
       stopGlide();
       const from = scale;
       const next = clampScale(target, range);
@@ -167,21 +331,16 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
       goal = next;
       updateButtons();
 
-      const still = view.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       // The glide multiplies, so it can't start from 0.
-      if (!glide || still || from <= 0 || Math.abs(from - next) < SAME_SCALE) {
+      if (!glide || prefersStill() || from <= 0 || Math.abs(from - next) < SAME_SCALE) {
         apply(next, anchor, x, y);
         return;
       }
-      const start = performance.now();
-      const step = (now: number) => {
-        const progress = Math.min(1, Math.max(0, (now - start) / GLIDE));
+      cancelGlide = animate(GLIDE, (progress) => {
         const eased = 1 - (1 - progress) ** 3;
         // The end is set as it is, so rounding can't leave it a hair off.
         apply(progress < 1 ? from * (next / from) ** eased : next, anchor, x, y);
-        if (progress < 1) glideFrame = view.requestAnimationFrame(step);
-      };
-      glideFrame = view.requestAnimationFrame(step);
+      });
     };
 
     // From the goal, so two quick presses make two steps.
@@ -210,6 +369,138 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
       event.preventDefault();
     };
 
+    /** Listen on the scrolling element, but only act while its content can be zoomed. */
+    const on = <E extends Event>(
+      type: string,
+      handle: (event: E) => void,
+      options?: AddEventListenerOptions,
+    ) =>
+      inner.addEventListener(
+        type,
+        (event) => {
+          if (canZoomNow()) handle(event as E);
+        },
+        options,
+      );
+
+    const onWheel = (event: WheelEvent) => {
+      const { deltaX, deltaY, clientX, clientY } = event;
+      // A trackpad pinch arrives as a wheel with Ctrl held.
+      if (event.ctrlKey || event.metaKey) {
+        event.preventDefault();
+        const delta = Math.min(WHEEL_MOST, Math.max(-WHEEL_MOST, deltaY));
+        zoomTo(goal * Math.exp(-delta / 100), clientX, clientY);
+        return;
+      }
+      const across = event.shiftKey || Math.abs(deltaX) > Math.abs(deltaY);
+      if ((across ? roomAcross() : roomDown()) <= 1) pulse();
+    };
+
+    const toggleAt = ({ clientX, clientY }: MouseEvent) => {
+      if (range) zoomTo(toggleScale(goal, range), clientX, clientY, true);
+    };
+
+    const pressFrom = (event: PointerEvent): Press => ({
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      time: event.timeStamp,
+      left: inner.scrollLeft,
+      top: inner.scrollTop,
+    });
+
+    const onPointerDown = (event: PointerEvent) => {
+      endPress();
+      // In a field a drag selects the text, and a double-tap a word of it.
+      if (event.button === 0 && !takesTyping(event.target as HTMLElement)) press = pressFrom(event);
+    };
+
+    const onPointerMove = (event: PointerEvent) => {
+      // A finger scrolls without help.
+      if (press?.id !== event.pointerId || event.pointerType !== 'mouse') return;
+      // Released where this element didn't hear of it.
+      if (!(event.buttons & 1)) {
+        endPress();
+        return;
+      }
+      if (!dragging) {
+        if (distanceTo(event, press) <= DRAG_SLOP) return;
+        dragging = true;
+        inner.setPointerCapture(event.pointerId);
+        inner.classList.add(PANNING_CLASS);
+      }
+      inner.scrollLeft = press.left + press.x - event.clientX;
+      inner.scrollTop = press.top + press.y - event.clientY;
+    };
+
+    const onPointerUp = (event: PointerEvent) => {
+      const down = press;
+      endPress();
+      if (event.pointerType !== 'touch' || down?.id !== event.pointerId) return;
+      const now = event.timeStamp;
+      if (pinch || now - pinchEndTime < AFTER_PINCH) return;
+      if (now - down.time >= TAP_TIME || distanceTo(event, down) >= TAP_SLOP) return;
+      if (
+        lastTap &&
+        now - lastTap.time < DOUBLE_TAP_TIME &&
+        distanceTo(event, lastTap) < DOUBLE_TAP_SLOP
+      ) {
+        lastTap = null;
+        doubleTapTime = now;
+        toggleAt(event);
+      } else {
+        lastTap = pressFrom(event);
+      }
+    };
+
+    const onDoubleClick = (event: MouseEvent) => {
+      if (event.timeStamp - doubleTapTime < AFTER_DOUBLE_TAP) return;
+      if (!takesTyping(event.target as HTMLElement)) toggleAt(event);
+    };
+
+    const startPinch = (distance: number, x: number, y: number): Pinch => ({
+      distance,
+      scale,
+      anchor: anchorAt(x, y),
+    });
+    const movePinch = (from: Pinch, distance: number, x: number, y: number) =>
+      zoomTo((from.scale * distance) / from.distance, x, y, false, from.anchor);
+
+    /** The distance between two fingers and the point between them; null for any other number. */
+    const twoFingers = ({ touches }: TouchEvent) => {
+      const a = touches[0];
+      const b = touches[1];
+      if (!a || !b || touches.length > 2) return null;
+      return [
+        Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY),
+        (a.clientX + b.clientX) / 2,
+        (a.clientY + b.clientY) / 2,
+      ] as const;
+    };
+
+    // For fingers put down and lifted, so a pinch starts afresh when a third one goes.
+    const onFingers = (event: TouchEvent) => {
+      const fingers = twoFingers(event);
+      if (pinch && !fingers) pinchEndTime = event.timeStamp;
+      pinch = fingers && startPinch(...fingers);
+    };
+
+    const onTouchMove = (event: TouchEvent) => {
+      const fingers = twoFingers(event);
+      if (!pinch || !fingers) return;
+      if (event.cancelable) event.preventDefault();
+      movePinch(pinch, ...fingers);
+    };
+
+    // An iPhone sends these for two fingers as well, which the touches already handle.
+    const onGesture = (event: GestureEvent) => {
+      event.preventDefault();
+      const { type, clientX, clientY } = event;
+      if (pinch || type === 'gestureend') gesture = null;
+      else if (type === 'gesturestart') gesture = startPinch(1, clientX, clientY);
+      else if (gesture) movePinch(gesture, event.scale, clientX, clientY);
+    };
+
     const group = doc.createElement('div');
     group.className = 'mermaid-lightbox-zoom';
     group.setAttribute('role', 'group');
@@ -224,12 +515,48 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
     group.append(level);
     inner.after(group);
 
+    on('wheel', onWheel, { passive: false });
+    on('scroll', updateCues);
+    on('dragstart', (event) => event.preventDefault());
+    on('pointerdown', onPointerDown);
+    on('pointermove', onPointerMove);
+    on('pointerup', onPointerUp);
+    on('pointercancel', endPress);
+    on('dblclick', onDoubleClick);
+    for (const type of ['touchstart', 'touchend', 'touchcancel']) {
+      on(type, onFingers, { passive: true });
+    }
+    on('touchmove', onTouchMove, { passive: false });
+    for (const type of ['gesturestart', 'gesturechange', 'gestureend']) on(type, onGesture);
+
+    // The reader has started, so there is nothing left to show them, and no
+    // click is still to come from the drag before.
+    const onInput = () => {
+      stopNudge();
+      dragged = false;
+    };
+    for (const type of ['wheel', 'pointerdown', 'touchstart', 'gesturestart', 'keydown']) {
+      dialog.addEventListener(type, onInput, { capture: true, passive: true });
+    }
+    // On the dialog, as a drag can end over the backdrop, where a click closes it.
+    dialog.addEventListener(
+      'click',
+      (event) => {
+        if (dragged) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+        onInput();
+      },
+      true,
+    );
     dialog.addEventListener('keydown', onKey);
     dialog.addEventListener('close', () => {
       // Browsers fire `close` late, so it can land after the next opening.
       if (dialog.open) return;
       reset();
       updateButtons();
+      updateCues();
     });
 
     return (content, available, opening) => {
@@ -238,14 +565,21 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
       if (content !== shown) {
         reset();
         shown = content;
+        nudgeTimer = view.setTimeout(nudge, NUDGE_DELAY);
       }
       const cap = content.node.tagName === 'IMG' ? 1 : (options.max ?? DEFAULT_MAX);
       range = zoomRange(content.natural, available, content.limits, opening, cap);
-      if (!canZoomNow()) zoomed = false;
+      if (!canZoomNow()) {
+        zoomed = false;
+        endPress();
+      }
       goal = zoomed ? clampScale(goal, range) : opening;
       if (zoomed && goal !== scale) announceSoon();
       scale = goal;
       updateButtons();
+      // The core gives the content its size once this returns.
+      view.cancelAnimationFrame(cuesFrame);
+      cuesFrame = view.requestAnimationFrame(updateCues);
       return scale;
     };
   };

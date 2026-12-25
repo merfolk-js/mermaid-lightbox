@@ -192,6 +192,138 @@ describe('zoom: typing in the enlarged content', () => {
   });
 });
 
+describe('zoom: gestures', () => {
+  /** Dispatch an event on `target`, with `props` that its constructor may not take. */
+  const send = (
+    type: string,
+    props: object = {},
+    target: Element = $('.mermaid-lightbox-inner'),
+  ) => {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    for (const [name, value] of Object.entries(props)) {
+      Object.defineProperty(event, name, { value });
+    }
+    target.dispatchEvent(event);
+    return event;
+  };
+  const fingers = (...xs: number[]) => ({ touches: xs.map((x) => ({ clientX: x, clientY: 0 })) });
+
+  it.each(['ctrlKey', 'metaKey'])('zooms on a wheel with %s', (modifier) => {
+    setup();
+    open();
+    expect(send('wheel', { deltaX: 0, deltaY: -10, [modifier]: true }).defaultPrevented).toBe(true);
+    expect(width()).toBeCloseTo(75 * Math.exp(0.1));
+  });
+
+  it('leaves a plain wheel to scroll', () => {
+    setup();
+    open();
+    expect(send('wheel', { deltaX: 0, deltaY: -10 }).defaultPrevented).toBe(false);
+    expect(width()).toBe(75);
+  });
+
+  it("stops the browser's own drag of an image or a link", () => {
+    setup();
+    open();
+    expect(send('dragstart').defaultPrevented).toBe(true);
+  });
+
+  it('does nothing to content that cannot be zoomed', () => {
+    setup({ max: 0.5 });
+    open();
+    for (const event of [
+      send('wheel', { deltaX: 0, deltaY: -10, ctrlKey: true }),
+      send('wheel', { deltaX: 0, deltaY: -10 }),
+      send('dragstart'),
+      send('dblclick'),
+      send('touchstart', fingers(0, 80)),
+      send('touchmove', fingers(0, 160)),
+      send('gesturestart', { scale: 1 }),
+      send('gesturechange', { scale: 2 }),
+      send('gestureend', { scale: 2 }),
+    ]) {
+      expect(event.defaultPrevented, event.type).toBe(false);
+    }
+    expect(width()).toBe(75);
+    expect(group().className).toBe('mermaid-lightbox-zoom');
+    expect($('.mermaid-lightbox-inner').className).toBe('mermaid-lightbox-inner');
+  });
+
+  it('pinches from where the fingers are, and afresh when a third one goes', () => {
+    setup();
+    open();
+    send('touchstart', fingers(0, 80));
+    expect(send('touchmove', fingers(0, 120)).defaultPrevented).toBe(true);
+    expect(width()).toBeCloseTo(112.5);
+    send('touchstart', fingers(0, 120, 300));
+    send('touchmove', fingers(0, 240, 300));
+    expect(width()).toBeCloseTo(112.5);
+    send('touchend', fingers(0, 200));
+    send('touchmove', fingers(0, 240));
+    expect(width()).toBeCloseTo(135);
+  });
+
+  it('ignores a pinch with no scale to go to', () => {
+    setup();
+    open();
+    send('touchstart', fingers(50, 50));
+    send('touchmove', fingers(50, 50));
+    send('touchmove', fingers(0, 80));
+    send('touchend', fingers());
+    send('gesturestart');
+    send('gesturechange');
+    expect(width()).toBe(75);
+  });
+
+  it('leaves gestures to the pinch that is under way', () => {
+    setup();
+    open();
+    send('touchstart', fingers(0, 80));
+    send('gesturestart', { scale: 1 });
+    expect(send('gesturechange', { scale: 3 }).defaultPrevented).toBe(true);
+    expect(width()).toBe(75);
+  });
+
+  /** Press the mouse on `target` and move it. Returns whether that is a drag of the content. */
+  const drag = (target: Element) => {
+    const inner = $('.mermaid-lightbox-inner');
+    inner.setPointerCapture = () => {};
+    const mouse = { pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, clientY: 0 };
+    send('pointerdown', { ...mouse, clientX: 0 }, target);
+    send('pointermove', { ...mouse, clientX: 50 }, target);
+    return inner.classList.contains('mermaid-lightbox-panning');
+  };
+
+  it('stops the click that ends a drag, wherever it lands, and no other', () => {
+    setup();
+    open();
+    const inner = $('.mermaid-lightbox-inner');
+    // On the dialog itself, which is a click on the backdrop.
+    expect(drag(inner)).toBe(true);
+    send('pointerup', { pointerId: 1, pointerType: 'mouse' }, inner);
+    expect(send('click', {}, handle.dialog).defaultPrevented).toBe(true);
+    expect(handle.dialog.open).toBe(true);
+    // This time the browser sends no click, and the next press is a new one.
+    drag(inner);
+    send('pointerup', { pointerId: 1, pointerType: 'mouse' }, inner);
+    send('pointerdown', {}, handle.dialog);
+    expect(send('click', {}, handle.dialog).defaultPrevented).toBe(false);
+    expect(handle.dialog.open).toBe(false);
+  });
+
+  it('leaves dragging and double-clicking in a field to the field', () => {
+    setup();
+    open();
+    const inner = $('.mermaid-lightbox-inner');
+    const field = document.createElement('input');
+    inner.append(field);
+    expect(drag(field)).toBe(false);
+    send('dblclick', {}, field);
+    expect(width()).toBe(75);
+    expect(drag(inner)).toBe(true);
+  });
+});
+
 describe('zoom: sessions', () => {
   it('opens the next diagram at its own opening size', () => {
     setup();

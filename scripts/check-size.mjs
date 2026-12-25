@@ -7,9 +7,9 @@ const BUDGETS = {
   'mermaid-lightbox.js': 6000,
   'mermaid-lightbox.iife.js': 5500,
   'style.css': 2750,
-  'zoom.js': 2300,
-  'zoom.iife.js': 2050,
-  'zoom.css': 1850,
+  'zoom.js': 3650,
+  'zoom.iife.js': 3300,
+  'zoom.css': 2100,
 };
 
 /** Zoom is opt-in, so a page that doesn't ask for it must not download any of it. */
