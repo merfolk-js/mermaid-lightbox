@@ -9,6 +9,8 @@
  *   --mermaid-lightbox-control-bg      the buttons' background, on its own
  *   --mermaid-lightbox-control-text    the buttons' icons, on their own
  *   --mermaid-lightbox-control-radius  the buttons' corner radius
+ *   --mermaid-lightbox-rest-opacity    opacity of the buttons on the page, until
+ *                                the pointer or the keyboard reaches them
  *   --mermaid-lightbox-border    border of the source, on the page or in the dialog
  *   --mermaid-lightbox-backdrop  colour behind the panel
  *   --mermaid-lightbox-radius    corner radius of the panel
@@ -62,8 +64,6 @@
 .mermaid-lightbox-item.mermaid-lightbox-clickable > :first-child {
   cursor: zoom-in;
 }
-/* The page's text and background colours, the other way round, so the buttons
-   stand out in light and dark, over a diagram or a photo. */
 .mermaid-enlarge,
 .mermaid-source-toggle,
 .mermaid-lightbox-close {
@@ -77,36 +77,73 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  width: 2.25rem;
-  height: 2.25rem;
+  width: 2rem;
+  height: 2rem;
   margin: 0;
   padding: 0;
   border: 0;
   border-radius: var(--mermaid-lightbox-control-radius, 999px);
+  font: inherit;
+  cursor: pointer;
+}
+/* On the page only the icon shows, and faintly, so that the buttons don't draw
+   the eye from the diagram. The states below are in `:where()`, so that they
+   weigh no more than this and the order decides. */
+.mermaid-enlarge,
+.mermaid-source-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  background: transparent;
+  color: var(--mermaid-lightbox-text, CanvasText);
+  box-shadow: none;
+  opacity: var(--mermaid-lightbox-rest-opacity, 0.45);
+}
+/* With `placement: 'inside'` they are on the diagram's own background, which can be
+   as dark as the icons, or as light. In `srgb`, as Chromium can paint white mixed in
+   `oklab` as cyan when the element is see-through. */
+:where(.mermaid-lightbox-host) > :is(.mermaid-enlarge, .mermaid-source-toggle) {
+  background: color-mix(in srgb, var(--mermaid-lightbox-bg, Canvas) 70%, transparent);
+}
+/* With no pointer to bring them out, they start a little stronger. */
+@media (hover: none) {
+  .mermaid-enlarge,
+  .mermaid-source-toggle {
+    opacity: var(--mermaid-lightbox-rest-opacity, 0.6);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mermaid-enlarge,
+  .mermaid-source-toggle {
+    transition:
+      opacity 0.15s,
+      background-color 0.15s;
+  }
+}
+/* `max()`, so that a page that wants them stronger at rest doesn't see them fade. */
+:where(.mermaid-figure, .mermaid-lightbox-host, .mermaid-lightbox-item):hover
+  > :where(.mermaid-enlarge, .mermaid-source-toggle) {
+  opacity: max(0.75, var(--mermaid-lightbox-rest-opacity, 0));
+}
+/* The page's text and background colours, the other way round, so a button stands
+   out in light and dark, over a diagram or a photo. */
+.mermaid-enlarge:where(:hover, :focus-visible),
+.mermaid-source-toggle:where(:hover, :focus-visible, [aria-expanded='true']),
+.mermaid-lightbox-close {
   background: var(
     --mermaid-lightbox-control-bg,
     color-mix(in oklab, var(--mermaid-lightbox-text, CanvasText) 92%, transparent)
   );
   color: var(--mermaid-lightbox-control-text, var(--mermaid-lightbox-bg, Canvas));
   box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
-  font: inherit;
-  cursor: pointer;
-}
-.mermaid-enlarge,
-.mermaid-source-toggle {
-  position: absolute;
-  top: 0;
-  right: 0;
+  opacity: 1;
 }
 .mermaid-enlarge {
   cursor: zoom-in;
 }
 .mermaid-source-toggle {
-  right: 2.625rem;
+  right: 2.25rem;
 }
-.mermaid-enlarge:hover,
-.mermaid-source-toggle:hover,
-.mermaid-source-toggle[aria-expanded='true'],
 .mermaid-lightbox-close:hover {
   background-image: linear-gradient(color-mix(in oklab, currentColor 18%, transparent) 0 0);
 }
@@ -223,6 +260,7 @@
     border: 1px solid ButtonText;
     background: Canvas;
     color: ButtonText;
+    opacity: 1;
   }
   .mermaid-enlarge::before,
   .mermaid-source-toggle::before,
