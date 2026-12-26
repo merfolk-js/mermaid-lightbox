@@ -84,7 +84,7 @@ describe('zoom: the buttons', () => {
 
   it('names them with `title` instead of the tooltips when asked to', () => {
     setup({ tooltips: false, text: { zoomIn: 'Agrandir' } });
-    expect(handle.dialog.querySelector('.mermaid-lightbox-tip')).toBeNull();
+    expect(group().querySelector('.mermaid-lightbox-tip')).toBeNull();
     for (const [name, title] of [
       ['out', 'Zoom out'],
       ['fit', 'Fit to view'],
@@ -649,19 +649,21 @@ describe('zoom: the files', () => {
     expect(rule).toContain('touch-action: manipulation;');
   });
 
-  it('ships the tooltip in zoom.css, as a unit that knows nothing of zoom', () => {
+  it('ships the tooltip once, in style.css, as a unit that knows nothing of zoom', () => {
     const tooltip = readFileSync(`${src}tooltip.css`, 'utf8');
     expect(tooltip).not.toMatch(/zoom/i);
     const out = mkdtempSync(join(tmpdir(), 'mermaid-lightbox-'));
     try {
       execFileSync('node', ['scripts/copy-style.mjs', out]);
-      const shipped = readFileSync(join(out, 'zoom.css'), 'utf8');
+      const shipped = readFileSync(join(out, 'style.css'), 'utf8');
       expect(shipped.split(tooltip)).toHaveLength(2);
-      expect(shipped).toContain('.mermaid-lightbox-zoom {');
+      expect(shipped).toContain('.mermaid-enlarge {');
       expect(shipped).not.toContain('@import');
-      expect(readFileSync(join(out, 'style.css'), 'utf8')).toBe(
-        readFileSync(`${src}style.css`, 'utf8'),
-      );
+      expect(shipped).not.toContain('mermaid-lightbox-zoom');
+      const zoomCss = readFileSync(join(out, 'zoom.css'), 'utf8');
+      expect(zoomCss).toBe(readFileSync(`${src}zoom.css`, 'utf8'));
+      expect(zoomCss).not.toContain('@import');
+      expect(zoomCss).not.toContain('mermaid-lightbox-tip::after');
     } finally {
       rmSync(out, { recursive: true });
     }

@@ -1,3 +1,4 @@
+import { nameButton, quietTip } from './name';
 import { type ScaleLimits, type Size, lightboxScale } from './scale';
 
 /** What the dialog is showing, as an add-on sees it. */
@@ -56,6 +57,7 @@ export function createLightbox(
   doc: Document,
   closeOn: readonly string[],
   closeName: string,
+  tooltips: boolean,
   zoom?: LightboxZoom,
 ): Lightbox {
   const dialog = doc.createElement('dialog');
@@ -65,11 +67,7 @@ export function createLightbox(
   const closeButton = doc.createElement('button');
   closeButton.type = 'button';
   closeButton.className = 'mermaid-lightbox-close';
-  const nameClose = (name: string) => {
-    closeButton.setAttribute('aria-label', name);
-    closeButton.title = name;
-  };
-  nameClose(closeName);
+  nameButton(closeButton, closeName, tooltips);
   const inner = doc.createElement('div');
   inner.className = 'mermaid-lightbox-inner';
   panel.append(closeButton, inner);
@@ -122,7 +120,9 @@ export function createLightbox(
     shown = null;
     const returnTarget = opener;
     opener = null;
-    returnTarget?.focus();
+    if (!returnTarget) return;
+    quietTip(returnTarget);
+    returnTarget.focus();
   });
 
   closeButton.addEventListener('click', close);
@@ -147,7 +147,8 @@ export function createLightbox(
       shown = content;
       inner.replaceChildren(content.node);
       dialog.setAttribute('aria-label', content.name);
-      nameClose(content.close);
+      nameButton(closeButton, content.close, tooltips);
+      quietTip(closeButton);
       dialog.showModal();
       size();
       inner.scrollTo?.(0, 0);

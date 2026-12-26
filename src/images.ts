@@ -50,6 +50,13 @@ export interface ImageOptions {
   maxScale?: number;
   /** Replacement text for accessible names, for example to translate them. */
   text?: Partial<ImageText>;
+  /**
+   * Show the name of the dialog's close button in a small chip on hover and
+   * keyboard focus. `false` uses the browser's own tooltip, from `title`, as the
+   * Enlarge buttons always do. `zoom()` has its own option for its buttons.
+   * @default true
+   */
+  tooltips?: boolean;
   /** Lets the dialog zoom: `zoom()` from the `/zoom` entry. */
   zoom?: LightboxZoom;
 }

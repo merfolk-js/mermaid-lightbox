@@ -62,8 +62,46 @@ describe('enhanceMermaid: creating the button', () => {
     expect(button.type).toBe('button');
     expect(button.getAttribute('aria-haspopup')).toBe('dialog');
     expect(button.getAttribute('aria-label')).toBe('Enlarge flowchart');
-    expect(button.title).toBe('Enlarge flowchart');
+    expect(button.hasAttribute('title')).toBe(false);
+    expect(button.classList.contains('mermaid-lightbox-tip')).toBe(true);
     expect(figure.hasAttribute('data-mermaid-lightbox-ready')).toBe(true);
+  });
+
+  it('names the buttons with `title` instead of the chips when asked to', () => {
+    const html = '<pre class="mermaid">flowchart LR</pre>';
+    setup(html, { tooltips: false });
+    render($('pre.mermaid'));
+    handle!.refresh();
+    expect($('.mermaid-lightbox-tip')).toBeNull();
+    for (const [selector, name] of [
+      ['.mermaid-enlarge', 'Enlarge flowchart'],
+      ['.mermaid-source-toggle', 'Show flowchart source'],
+      ['.mermaid-lightbox-close', 'Close enlarged diagram'],
+    ] as const) {
+      expect($(selector).title).toBe(name);
+      expect($(selector).getAttribute('aria-label')).toBe(name);
+    }
+    click(enlarge());
+    expect($('.mermaid-lightbox-close').title).toBe('Close enlarged diagram');
+  });
+
+  it("takes the title off a button that came with the page, so it doesn't show two names", () => {
+    setup(
+      `<div class="mermaid-figure"><pre class="mermaid">${RENDERED}</pre><button class="mermaid-enlarge" title="Enlarge"></button></div>`,
+    );
+    expect(enlarge().hasAttribute('title')).toBe(false);
+    expect(enlarge().classList.contains('mermaid-lightbox-tip')).toBe(true);
+  });
+
+  it('destroy() takes the chip off a button that came with the page', () => {
+    const lightbox = setup(
+      `<div class="mermaid-figure"><pre class="mermaid">${RENDERED}</pre><button class="mermaid-enlarge"></button></div>`,
+    );
+    // Closing leaves the button focused, with its chip kept closed.
+    click(enlarge());
+    lightbox.close();
+    lightbox.destroy();
+    expect(enlarge().className).toBe('mermaid-enlarge');
   });
 
   it('adds nothing to a diagram Mermaid has not drawn yet, then picks it up when it has', async () => {
@@ -486,7 +524,8 @@ describe('enhanceMermaid: the source button', () => {
     expect(toggle().parentElement).toBe($('.mermaid-figure'));
     expect(toggle().type).toBe('button');
     expect(toggle().getAttribute('aria-label')).toBe('Show flowchart source');
-    expect(toggle().title).toBe('Show flowchart source');
+    expect(toggle().hasAttribute('title')).toBe(false);
+    expect(toggle().classList.contains('mermaid-lightbox-tip')).toBe(true);
     expect(toggle().getAttribute('aria-expanded')).toBe('false');
     expect(toggle().hasAttribute('aria-haspopup')).toBe(false);
     expect(panel().previousElementSibling).toBe($('.mermaid-figure'));
@@ -734,7 +773,7 @@ describe('enhanceMermaid: zoom', () => {
   it('without zoom the dialog is as it was', () => {
     setup(PAGE);
     expect(dialog().innerHTML).toBe(
-      '<div class="mermaid-lightbox-panel"><button type="button" class="mermaid-lightbox-close" aria-label="Close enlarged diagram" title="Close enlarged diagram"></button><div class="mermaid-lightbox-inner"></div></div>',
+      '<div class="mermaid-lightbox-panel"><button type="button" class="mermaid-lightbox-close mermaid-lightbox-tip" aria-label="Close enlarged diagram"></button><div class="mermaid-lightbox-inner"></div></div>',
     );
   });
 

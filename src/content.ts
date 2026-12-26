@@ -1,5 +1,6 @@
 import { copyWithUniqueIds } from './clone';
 import { type LightboxZoom, createLightbox } from './lightbox';
+import { nameButton } from './name';
 import type { Size } from './scale';
 
 export interface ContentText {
@@ -63,6 +64,13 @@ export interface ContentOptions<T extends Element = Element> {
   label?: (el: T) => string;
   /** Replacement text for accessible names, for example to translate them. */
   text?: Partial<ContentText>;
+  /**
+   * Show the name of the dialog's close button in a small chip on hover and
+   * keyboard focus. `false` uses the browser's own tooltip, from `title`, as the
+   * Enlarge buttons always do. `zoom()` has its own option for its buttons.
+   * @default true
+   */
+  tooltips?: boolean;
   /** Lets the dialog zoom: `zoom()` from the `/zoom` entry. */
   zoom?: LightboxZoom;
 }
@@ -155,13 +163,14 @@ export function enhanceWith<T extends Element>(
     copy = defaultCopy,
     size = defaultSize,
     label = defaultLabel,
+    tooltips = true,
     zoom,
   } = options;
   const text = { ...DEFAULT_TEXT, ...options.text };
   const skip = preset.skip ? `${SKIP}, ${preset.skip}` : SKIP;
   const owner = String(++calls);
   const doc = root.nodeType === Node.DOCUMENT_NODE ? (root as Document) : root.ownerDocument!;
-  const lightbox = createLightbox(doc, closeOn, text.close, zoom);
+  const lightbox = createLightbox(doc, closeOn, text.close, tooltips, zoom);
 
   // A <picture> chooses its image's source, so it is wrapped whole.
   const targetOf = (el: Element) =>
@@ -219,11 +228,9 @@ export function enhanceWith<T extends Element>(
         button.setAttribute('aria-haspopup', 'dialog');
         wrap.append(button);
       }
-      const name = text.enlarge(label(el));
-      if (button.getAttribute('aria-label') !== name) {
-        button.setAttribute('aria-label', name);
-        button.title = name;
-      }
+      // Never a chip: it could reach out of a small element, and be cut off or make its
+      // surroundings scroll.
+      nameButton(button, text.enlarge(label(el)), false);
       wrap.classList.toggle(CLICKABLE_CLASS, openOnClick);
     }
     // A wrapper whose element has gone.
