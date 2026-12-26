@@ -9,7 +9,7 @@ An Enlarge button and a modal dialog for [Mermaid](https://mermaid.js.org/) diag
 - **Images and anything else, if you want them.** `enhanceImages()` gives photos and screenshots the same button and dialog, and `enhanceLightbox()` does it for any element you select, such as wide tables. Both are off unless you call them.
 - **Zoom, if you want it.** `zoom()` adds pinch, drag, double-click and three buttons to the enlarged view. A page that doesn't import it downloads none of it. See [Zoom](#zoom).
 - **The source in the enlarged view, if you want it.** `sourcePanel()` shows it beside the diagram, with a Copy button. It is an add-on like zoom. See [Source in the enlarged view](#source-in-the-enlarged-view).
-- **Small.** About 5.5 KB of JavaScript and 3.9 KB of CSS, gzipped, with everything but the two add-ons; a bundler drops `enhanceImages()` and `enhanceLightbox()` if you don’t import them. Zoom adds about 3.8 KB of JavaScript and 2.4 KB of CSS, and the source panel 1.3 KB and 1.8 KB. No dependencies.
+- **Small.** About 5.6 KB of JavaScript and 4.4 KB of CSS, gzipped, with everything but the two add-ons; a bundler drops `enhanceImages()` and `enhanceLightbox()` if you don’t import them. Zoom adds about 3.8 KB of JavaScript and 2.4 KB of CSS, and the source panel 1.4 KB and 1.9 KB. No dependencies.
 
 **[Try the demo](https://merfolk-mermaid-lightbox.jasonworden.com/)** or read [the post that introduces it](https://jasonworden.com/blog/introducing-mermaid-lightbox/).
 
@@ -172,13 +172,13 @@ Without a bundler:
 </script>
 ```
 
-It works with or without `zoom`; to have both, pass both. Only `enhanceMermaid()` takes it, as an image or a table has no Mermaid source. It adds about 1.3 KB of JavaScript and 1.8 KB of CSS, gzipped.
+It works with or without `zoom`; to have both, pass both. Only `enhanceMermaid()` takes it, as an image or a table has no Mermaid source. It adds about 1.4 KB of JavaScript and 1.9 KB of CSS, gzipped.
 
 A `</>` button beside the close button shows and hides the source. Where the dialog's panel is at least 56rem wide, the source opens beside the diagram, which shrinks to fit the space that is left. On a narrower one, such as on a phone, it covers the diagram until you hide it. Every opening starts with the source hidden.
 
 The Copy button copies the source. Where the browser won't let it, as on a page without HTTPS, it selects the source instead and says which keys to press.
 
-The source is the same text as the [source button](#source) on the page shows, found in the same way, and a diagram whose source isn't known gets no button here either. If the page has [its own source block](#your-own-source-block), this panel still shows the plain text. The two buttons turn off separately:
+The source is the same text as the [source button](#source) on the page shows, found in the same way, and a diagram whose source isn't known gets no button here either. If the page has [its own source block](#your-own-source-block), this panel still shows plain text: the source the library read or the page named, or else the text of that block, or of the first `<pre>` in it. The two buttons turn off separately:
 
 | Setting                                                         | On the page | In the enlarged view |
 | --------------------------------------------------------------- | ----------- | -------------------- |
@@ -370,25 +370,26 @@ The Docusaurus plugin also copies the source to the clipboard. That is here too,
 
 ## Styling
 
-The Enlarge, source and close buttons are round, in the page's text colour with icons in its background colour, so they are dark on a light page and light on a dark one. The [zoom](#zoom) buttons match them. Hovering over a button, or reaching it with the keyboard, shows its name in a small chip, except on the Enlarge button of an image or another element, which has a `title`.
+On the page, the Enlarge and source buttons are faint icons in the text colour, so they don't draw the eye from the diagram. They get stronger while the pointer is over the diagram, image or element, and start a little stronger on a touch screen. When the pointer or the keyboard reaches one, or while the source shows, it is a solid round button in the page's text colour with its icon in the background colour: dark on a light page, light on a dark one. The buttons in the enlarged view always look like that, the [zoom](#zoom) buttons included. With `placement: 'inside'` the faint icons have a faint background too, as the diagram's own background is behind them. Hovering over a button, or reaching it with the keyboard, shows its name in a small chip, except on the Enlarge button of an image or another element, which has a `title`.
 
 Set these custom properties on `:root` or any ancestor. The defaults are system colours, which follow the page's `color-scheme`.
 
-| Property                            | Styles                                            |
-| ----------------------------------- | ------------------------------------------------- |
-| `--mermaid-lightbox-bg`             | Panel background, and the buttons' icons          |
-| `--mermaid-lightbox-text`           | Text colour, and the buttons' background          |
-| `--mermaid-lightbox-control-bg`     | Background colour of every button, on its own     |
-| `--mermaid-lightbox-control-text`   | Icon colour of every button, on its own           |
-| `--mermaid-lightbox-control-radius` | Corner radius of every button, `999px` by default |
-| `--mermaid-lightbox-tip-bg`         | Background of the chips with the buttons' names   |
-| `--mermaid-lightbox-tip-text`       | Text colour of the chips                          |
-| `--mermaid-lightbox-tip-gap`        | Space between a button and its chip               |
-| `--mermaid-lightbox-border`         | Border of the source block and panel              |
-| `--mermaid-lightbox-backdrop`       | Colour behind the panel                           |
-| `--mermaid-lightbox-radius`         | Corner radius of the panel                        |
-| `--mermaid-lightbox-gutter`         | Space above and below each diagram                |
-| `--mermaid-lightbox-source-gap`     | Space between a diagram and its source            |
+| Property                            | Styles                                                                                    |
+| ----------------------------------- | ----------------------------------------------------------------------------------------- |
+| `--mermaid-lightbox-bg`             | Panel background, and the buttons' icons                                                  |
+| `--mermaid-lightbox-text`           | Text colour, the buttons' background, and the icons on the page at rest                   |
+| `--mermaid-lightbox-control-bg`     | Background colour of every button, on its own                                             |
+| `--mermaid-lightbox-control-text`   | Icon colour of every button, on its own                                                   |
+| `--mermaid-lightbox-control-radius` | Corner radius of every button, `999px` by default                                         |
+| `--mermaid-lightbox-rest-opacity`   | Opacity of the buttons on the page at rest, `0.45` by default, or `0.6` on a touch screen |
+| `--mermaid-lightbox-tip-bg`         | Background of the chips with the buttons' names                                           |
+| `--mermaid-lightbox-tip-text`       | Text colour of the chips                                                                  |
+| `--mermaid-lightbox-tip-gap`        | Space between a button and its chip                                                       |
+| `--mermaid-lightbox-border`         | Border of the source block and panel                                                      |
+| `--mermaid-lightbox-backdrop`       | Colour behind the panel                                                                   |
+| `--mermaid-lightbox-radius`         | Corner radius of the panel                                                                |
+| `--mermaid-lightbox-gutter`         | Space above and below each diagram                                                        |
+| `--mermaid-lightbox-source-gap`     | Space between a diagram and its source                                                    |
 
 `--mermaid-lightbox-bg` must be an opaque colour, not `transparent` or a gradient: the buttons' icons are drawn in it. To restyle the buttons, set the `--mermaid-lightbox-control-*` properties rather than a `background` on `.mermaid-enlarge`, which leaves the icon's colour as it was.
 
