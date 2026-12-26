@@ -8,7 +8,7 @@ An Enlarge button and a modal dialog for [Mermaid](https://mermaid.js.org/) diag
 - **The source, one click away.** A second button shows the Mermaid source under the diagram, for pages that teach as well as show.
 - **Images and anything else, if you want them.** `enhanceImages()` gives photos and screenshots the same button and dialog, and `enhanceLightbox()` does it for any element you select, such as wide tables. Both are off unless you call them.
 - **Zoom, if you want it.** `zoom()` adds pinch, drag, double-click and three buttons to the enlarged view. A page that doesn't import it downloads none of it. See [Zoom](#zoom).
-- **Small.** About 5.3 KB of JavaScript and 2.5 KB of CSS, gzipped, with everything but zoom; a bundler drops `enhanceImages()` and `enhanceLightbox()` if you don’t import them. Zoom adds about 3.7 KB of JavaScript and 2.8 KB of CSS. No dependencies.
+- **Small.** About 5.4 KB of JavaScript and 3.6 KB of CSS, gzipped, with everything but zoom; a bundler drops `enhanceImages()` and `enhanceLightbox()` if you don’t import them. Zoom adds about 3.8 KB of JavaScript and 2.3 KB of CSS. No dependencies.
 
 **[Try the demo](https://merfolk-mermaid-lightbox.jasonworden.com/)** or read [the post that introduces it](https://jasonworden.com/blog/introducing-mermaid-lightbox/).
 
@@ -66,6 +66,7 @@ Call `enhanceMermaid()` once, before or after Mermaid runs. It watches the page,
 | `source`             | `true`       | Give each diagram a button that shows its Mermaid source. See [Source](#source).                                              |
 | `labels`             | `{}`         | Extra diagram names, keyed by the SVG's `aria-roledescription`.                                                               |
 | `text`               | English      | `enlarge(label)`, `enlarged(label)`, `close` and `source(label)`: the accessible names, for translation.                      |
+| `tooltips`           | `true`       | Show the buttons' names in small chips on hover and keyboard focus. `false` uses the browser's own tooltips, from `title`.    |
 | `zoom`               | off          | `zoom()` from the `/zoom` entry, to zoom in the dialog. See [Zoom](#zoom).                                                    |
 
 `enhanceMermaid()` returns `{ dialog, refresh(), open(diagram), close(), destroy() }`. `destroy()` removes everything the call added.
@@ -229,6 +230,7 @@ Each image, or the `<picture>` around it, goes in a new `<span class="mermaid-li
 | `minScale`         | `0`        | Smallest scale an image is shown at. Below it the image scrolls; `0` always fits it. |
 | `maxScale`         | `1`        | Largest scale an image is shown at. Above 1 it would blur.                           |
 | `text`             | English    | `enlarge(alt)`, `enlarged(alt)` and `close`: the accessible names, for translation.  |
+| `tooltips`         | `true`     | Show the buttons' names in chips. `false` uses the browser's own tooltips.           |
 | `zoom`             | off        | `zoom()` from the `/zoom` entry, to zoom in the dialog. See [Zoom](#zoom).           |
 
 `enhanceImages()` returns `{ dialog, refresh(), open(img), close(), destroy() }`, like `enhanceMermaid()`.
@@ -260,7 +262,7 @@ Hooks change what the dialog shows:
 | `openOnClick` | `true`                     | Clicking the element opens the dialog too.                                                            |
 | `text`        | English                    | `enlarge(label)`, `enlarged(label)` and `close`: the accessible names, for translation.               |
 
-`root`, `closeOn` and `observe` work as they do for images, and `zoom` as in [Zoom](#zoom). It returns `{ dialog, refresh(), open(el), close(), destroy() }`. `enhanceImages()` is `enhanceLightbox()` with image settings: its `copy` asks for the widest `srcset` candidate and its `size` is the image's natural size. When two calls match the same element, the first one to wrap it keeps it.
+`root`, `closeOn`, `observe` and `tooltips` work as they do for images, and `zoom` as in [Zoom](#zoom). It returns `{ dialog, refresh(), open(el), close(), destroy() }`. `enhanceImages()` is `enhanceLightbox()` with image settings: its `copy` asks for the widest `srcset` candidate and its `size` is the image's natural size. When two calls match the same element, the first one to wrap it keeps it.
 
 `copyWithUniqueIds(el)`, the default `copy`, is exported for a hook that changes the copy afterwards.
 
@@ -305,18 +307,25 @@ The Docusaurus plugin also offers what this library doesn't: copying the source 
 
 ## Styling
 
+The Enlarge, source and close buttons are round, in the page's text colour with icons in its background colour, so they are dark on a light page and light on a dark one. The [zoom](#zoom) buttons match them. Hovering over a button, or reaching it with the keyboard, shows its name in a small chip.
+
 Set these custom properties on `:root` or any ancestor. The defaults are system colours, which follow the page's `color-scheme`.
 
-| Property                        | Styles                                 |
-| ------------------------------- | -------------------------------------- |
-| `--mermaid-lightbox-bg`         | Panel and Enlarge button background    |
-| `--mermaid-lightbox-text`       | Icon and text colour                   |
-| `--mermaid-lightbox-border`     | Enlarge button border                  |
-| `--mermaid-lightbox-hover`      | Close button background on hover       |
-| `--mermaid-lightbox-backdrop`   | Colour behind the panel                |
-| `--mermaid-lightbox-radius`     | Corner radius of the panel             |
-| `--mermaid-lightbox-gutter`     | Space above and below each diagram     |
-| `--mermaid-lightbox-source-gap` | Space between a diagram and its source |
+| Property                            | Styles                                            |
+| ----------------------------------- | ------------------------------------------------- |
+| `--mermaid-lightbox-bg`             | Panel background, and the buttons' icons          |
+| `--mermaid-lightbox-text`           | Text colour, and the buttons' background          |
+| `--mermaid-lightbox-control-bg`     | Background colour of every button, on its own     |
+| `--mermaid-lightbox-control-text`   | Icon colour of every button, on its own           |
+| `--mermaid-lightbox-control-radius` | Corner radius of every button, `999px` by default |
+| `--mermaid-lightbox-tip-bg`         | Background of the chips with the buttons' names   |
+| `--mermaid-lightbox-tip-text`       | Text colour of the chips                          |
+| `--mermaid-lightbox-tip-gap`        | Space between a button and its chip               |
+| `--mermaid-lightbox-border`         | Border of the source block                        |
+| `--mermaid-lightbox-backdrop`       | Colour behind the panel                           |
+| `--mermaid-lightbox-radius`         | Corner radius of the panel                        |
+| `--mermaid-lightbox-gutter`         | Space above and below each diagram                |
+| `--mermaid-lightbox-source-gap`     | Space between a diagram and its source            |
 
 They're plain CSS: set them in your own stylesheet, with no option to pass. For example:
 
@@ -338,7 +347,7 @@ The source opens 1.5rem below the diagram; `--mermaid-lightbox-source-gap` chang
 
 The copy in the dialog keeps the colours Mermaid drew it with. If your theme toggle redraws diagrams, pass its event in `closeOn`.
 
-`zoom.css` uses the same properties: the pill takes `--mermaid-lightbox-text` and its icons `--mermaid-lightbox-bg`, so it follows your theme.
+`zoom.css` uses the same properties, so the three `--mermaid-lightbox-control-*` ones restyle the zoom pill along with the other buttons.
 
 Two Mermaid settings that make enlarged flowcharts read better, as suggestions:
 
