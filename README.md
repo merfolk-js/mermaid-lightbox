@@ -370,16 +370,16 @@ The Docusaurus plugin also copies the source to the clipboard. That is here too,
 
 ## Styling
 
-On the page, the Enlarge and source buttons are faint icons in the text colour, so they don't draw the eye from the diagram. They get stronger while the pointer is over the diagram, image or element, and start a little stronger on a touch screen. When the pointer or the keyboard reaches one, or while the source shows, it is a solid round button in the page's text colour with its icon in the background colour: dark on a light page, light on a dark one. The round buttons in the enlarged view always look like that, the [zoom](#zoom) buttons included. With `placement: 'inside'`, and on images and other elements, the faint icons have a faint background too, as they are over the diagram's own background or the content. Hovering over a button, or reaching it with the keyboard, shows its name in a small chip, except on the Enlarge button of an image or another element, which has a `title`.
+On the page, the Enlarge and source buttons are faint icons in the text colour, so they don't draw the eye from the diagram. They get stronger while the pointer is over the diagram, image or element, and start a little stronger on a touch screen. When the pointer or the keyboard reaches one, or while the source shows, it is a round button in a tint of the background colour, 14% of the way to the text colour, with its icon in the text colour: light grey on a light page, dark grey on a dark one. The round buttons in the enlarged view always look like that, the [zoom](#zoom) buttons included. With `placement: 'inside'`, and on images and other elements, the faint icons have a faint background too, as they are over the diagram's own background or the content. Hovering over a button, or reaching it with the keyboard, shows its name in a small chip, except on the Enlarge button of an image or another element, which has a `title`.
 
 Set these custom properties on `:root` or any ancestor. The defaults are system colours, which follow the page's `color-scheme`.
 
 | Property                            | Styles                                                                                        |
 | ----------------------------------- | --------------------------------------------------------------------------------------------- |
-| `--mermaid-lightbox-bg`             | Panel background, and the buttons' icons                                                      |
-| `--mermaid-lightbox-text`           | Text colour, the buttons' background, and the icons on the page at rest                       |
-| `--mermaid-lightbox-control-bg`     | Background colour of the solid buttons, on its own. The buttons on the page ignore it at rest |
-| `--mermaid-lightbox-control-text`   | Icon colour of the solid buttons, on its own. The buttons on the page ignore it at rest       |
+| `--mermaid-lightbox-bg`             | Panel background; the buttons' background is a tint of it                                     |
+| `--mermaid-lightbox-text`           | Text colour, and the buttons' icons                                                           |
+| `--mermaid-lightbox-control-bg`     | Background colour of the round buttons, on its own. The buttons on the page ignore it at rest |
+| `--mermaid-lightbox-control-text`   | Icon colour of the round buttons, on its own. The buttons on the page ignore it at rest       |
 | `--mermaid-lightbox-control-radius` | Corner radius of every button, `999px` by default                                             |
 | `--mermaid-lightbox-rest-opacity`   | Opacity of the buttons on the page at rest, `0.45` by default, or `0.6` on a touch screen     |
 | `--mermaid-lightbox-tip-bg`         | Background of the chips with the buttons' names                                               |
@@ -391,7 +391,7 @@ Set these custom properties on `:root` or any ancestor. The defaults are system 
 | `--mermaid-lightbox-gutter`         | Space above and below each diagram                                                            |
 | `--mermaid-lightbox-source-gap`     | Space between a diagram and its source                                                        |
 
-`--mermaid-lightbox-bg` must be an opaque colour, not `transparent` or a gradient: the buttons' icons are drawn in it. To restyle the buttons, set the `--mermaid-lightbox-control-*` properties rather than a `background` on `.mermaid-enlarge`, which leaves the icon's colour as it was.
+`--mermaid-lightbox-bg` must be an opaque colour, not `transparent` or a gradient: the buttons' background is mixed from it. To restyle the buttons, set the `--mermaid-lightbox-control-*` properties rather than a `background` on `.mermaid-enlarge`, which leaves the icon's colour as it was.
 
 They're plain CSS: set them in your own stylesheet, with no option to pass. For example:
 

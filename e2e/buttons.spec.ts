@@ -89,6 +89,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await page.addStyleTag({ content: ':root { color-scheme: light dark; }' });
     await setup(page, {}, true);
     const { background, color } = await look(page, PILL);
+    // A tint of the page's background, with the icons in the text colour, and no shadow.
+    expect(color).toBe(await textColour(page));
+    expect(background).toMatch(/^(rgb\(|color\(srgb [\d. ]+\)$)/);
+    expect(background).not.toBe(color);
+    await expect(page.locator(PILL)).toHaveCSS('box-shadow', 'none');
     const solid = { background, color, opacity: 1 };
     const quiet = { background: TRANSPARENT, color: await textColour(page), opacity: 0.45 };
     const expectLook = (selector: string, expected: Record<string, unknown>) =>

@@ -2,7 +2,7 @@
  * mermaid-lightbox zoom
  *
  * The buttons that zoom() adds to the enlarged view. Load it after style.css.
- * They take the panel's colours, the other way round, so they follow the same
+ * They are tinted as the round buttons of style.css are, so they follow the same
  * custom properties. Their icons are the images in these:
  *
  *   --mermaid-lightbox-icon-zoom-in
@@ -85,10 +85,13 @@
   border-radius: var(--mermaid-lightbox-control-radius, 999px);
   background: var(
     --mermaid-lightbox-control-bg,
-    color-mix(in oklab, var(--mermaid-lightbox-text, CanvasText) 92%, transparent)
+    color-mix(
+      in srgb,
+      var(--mermaid-lightbox-text, CanvasText) 14%,
+      var(--mermaid-lightbox-bg, Canvas)
+    )
   );
-  color: var(--mermaid-lightbox-control-text, var(--mermaid-lightbox-bg, Canvas));
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.24);
+  color: var(--mermaid-lightbox-control-text, var(--mermaid-lightbox-text, CanvasText));
 }
 .mermaid-lightbox-zoom[hidden] {
   display: none;
@@ -222,28 +225,21 @@
 }
 @keyframes mermaid-lightbox-zoom-pulse {
   from {
-    box-shadow:
-      0 6px 20px rgb(0 0 0 / 0.24),
-      0 0 0 0 var(--mermaid-lightbox-control-bg, var(--mermaid-lightbox-text, CanvasText));
+    box-shadow: 0 0 0 0 var(--mermaid-lightbox-control-bg, var(--mermaid-lightbox-text, CanvasText));
   }
   35% {
     transform: scale(1.08);
   }
   to {
-    box-shadow:
-      0 6px 20px rgb(0 0 0 / 0.24),
-      0 0 0 0.875rem transparent;
+    box-shadow: 0 0 0 0.875rem transparent;
   }
 }
 @keyframes mermaid-lightbox-zoom-ring {
   from {
-    box-shadow:
-      0 6px 20px rgb(0 0 0 / 0.24),
-      0 0 0 0.375rem var(--mermaid-lightbox-control-bg, var(--mermaid-lightbox-text, CanvasText));
+    box-shadow: 0 0 0 0.375rem
+      var(--mermaid-lightbox-control-bg, var(--mermaid-lightbox-text, CanvasText));
   }
   to {
-    box-shadow:
-      0 6px 20px rgb(0 0 0 / 0.24),
-      0 0 0 0.375rem transparent;
+    box-shadow: 0 0 0 0.375rem transparent;
   }
 }

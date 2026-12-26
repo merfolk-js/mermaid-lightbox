@@ -34,10 +34,13 @@
   border-radius: var(--mermaid-lightbox-control-radius, 999px);
   background: var(
     --mermaid-lightbox-control-bg,
-    color-mix(in oklab, var(--mermaid-lightbox-text, CanvasText) 92%, transparent)
+    color-mix(
+      in srgb,
+      var(--mermaid-lightbox-text, CanvasText) 14%,
+      var(--mermaid-lightbox-bg, Canvas)
+    )
   );
-  color: var(--mermaid-lightbox-control-text, var(--mermaid-lightbox-bg, Canvas));
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
+  color: var(--mermaid-lightbox-control-text, var(--mermaid-lightbox-text, CanvasText));
   font: inherit;
   cursor: pointer;
 }

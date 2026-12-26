@@ -4,8 +4,9 @@
  * Colours are custom properties, so set them on :root (or any ancestor) to
  * match your theme:
  *
- *   --mermaid-lightbox-bg        panel background, and the buttons' icons
- *   --mermaid-lightbox-text      text colour, and the buttons' background
+ *   --mermaid-lightbox-bg        panel background; the buttons' background is a
+ *                                tint of it
+ *   --mermaid-lightbox-text      text colour, and the buttons' icons
  *   --mermaid-lightbox-control-bg      the buttons' background, on its own
  *   --mermaid-lightbox-control-text    the buttons' icons, on their own
  *   --mermaid-lightbox-control-radius  the buttons' corner radius
@@ -127,17 +128,21 @@
   > :where(.mermaid-enlarge, .mermaid-source-toggle) {
   opacity: max(0.75, var(--mermaid-lightbox-rest-opacity, 0));
 }
-/* The page's text and background colours, the other way round, so a button stands
-   out in light and dark, over a diagram or a photo. */
+/* The background colour with a little of the text colour in it, and the icon in
+   the text colour: a quiet button, and opaque, so it shows over a diagram or a
+   photo in light and dark. In `srgb`, as the backing above. */
 .mermaid-enlarge:where(:hover, :focus-visible),
 .mermaid-source-toggle:where(:hover, :focus-visible, [aria-expanded='true']),
 .mermaid-lightbox-close {
   background: var(
     --mermaid-lightbox-control-bg,
-    color-mix(in oklab, var(--mermaid-lightbox-text, CanvasText) 92%, transparent)
+    color-mix(
+      in srgb,
+      var(--mermaid-lightbox-text, CanvasText) 14%,
+      var(--mermaid-lightbox-bg, Canvas)
+    )
   );
-  color: var(--mermaid-lightbox-control-text, var(--mermaid-lightbox-bg, Canvas));
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.18);
+  color: var(--mermaid-lightbox-control-text, var(--mermaid-lightbox-text, CanvasText));
   opacity: 1;
 }
 .mermaid-enlarge {

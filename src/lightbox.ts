@@ -143,7 +143,7 @@ export function createLightbox(
     if (!returnTarget) return;
     quietTip(returnTarget);
     // A browser can take this focus for the keyboard's, and would leave the button
-    // solid until the reader clicks elsewhere.
+    // filled until the reader clicks elsewhere.
     // The browser may already have put the focus back itself, as the keyboard's:
     // focusing a focused element changes nothing, so let go of it first.
     if (byPointer) returnTarget.blur();
