@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.10.0
+
+- **The enlarged view can show a diagram's Mermaid source**, as an opt-in add-on: import `sourcePanel` from `@merfolk-js/mermaid-lightbox/source`, load `@merfolk-js/mermaid-lightbox/source.css` and pass `sourcePanel: sourcePanel()` to `enhanceMermaid()`. A button beside the close button opens the source beside the diagram, or over it on a narrow screen, with a Copy button. It works with and without zoom. A script tag can load `dist/source.iife.js`, which defines `MermaidLightboxSource`. A page that doesn't import it gets none of it.
+- `source: false` takes the source buttons off the page and leaves the one in the enlarged view; `data-mermaid-source="off"` hides both.
+- New types: `SourcePanelOptions`, `SourcePanelText` and `SourcePanelIcons` from `/source`, and `LightboxPanel`. `LightboxShown` has an optional `source`.
 - **The buttons look different on every page.** The Enlarge, source and close buttons are now round and solid, in the page's text colour with icons in its background colour: dark on a light page, light on a dark one. They match the zoom buttons. Enlarge and source are 2.25rem, up from 2rem, and close is 2.5rem, up from 2.25rem, so a diagram that fills the height of the enlarged view opens 0.25rem shorter.
 - New custom properties restyle every button at once, the zoom pill included: `--mermaid-lightbox-control-bg`, `--mermaid-lightbox-control-text` and `--mermaid-lightbox-control-radius`.
 - `--mermaid-lightbox-hover` no longer does anything, and `--mermaid-lightbox-border` no longer applies to the buttons, which have no border; it still sets the source block's. `--mermaid-lightbox-bg` and `--mermaid-lightbox-text` now colour a button's icon and its background, where they were the other way round. `--mermaid-lightbox-bg` must now be an opaque colour: with `transparent` or a gradient the icons don't show. A page that restyles the buttons, such as with `.mermaid-enlarge { background: #fff }`, should set the `--mermaid-lightbox-control-*` properties instead, or its icons may not show either.
@@ -9,13 +14,13 @@
 - A page can replace the buttons' icons. In CSS, `--mermaid-lightbox-icon-enlarge`, `-source`, `-close`, `-zoom-in`, `-zoom-out` and `-fit` each take an image, and `--mermaid-lightbox-icon-size` sets the size of them all. In script, `enhanceMermaid()`, `enhanceImages()`, `enhanceLightbox()` and `zoom()` take an `icons` option with SVG markup, which must be markup you trust. The buttons keep their names, focus and keys.
 - New types: `EnhanceIcons` and `LightboxIcons`, and `ZoomIcons` from `/zoom`.
 - On a page that reads right to left, the close button is as far from the panel's side as from its top.
-- The chips' styles are in `style.css`, no longer in `zoom.css`, so load the two from the same version. The size budgets are now 6200 B for the ES module, 5750 B for the script-tag bundle, 4150 B for `style.css` and 2450 B for `zoom.css`, gzipped.
+- The chips' styles are in `style.css`, no longer in `zoom.css`, so load the two from the same version. The size budgets are now 6450 B for the ES module, 5850 B for the script-tag bundle, 4150 B for `style.css` and 2450 B for `zoom.css`, gzipped.
 - Zoom in the enlarged view, as an opt-in add-on: import `zoom` from `@merfolk-js/mermaid-lightbox/zoom` and load `@merfolk-js/mermaid-lightbox/zoom.css`. It adds pinch, Ctrl or ⌘ + wheel, drag, double-click, the `+`, `-` and `0` keys and three buttons. A plain wheel still scrolls, and so do the arrow, page, Home and End keys. With zoom on, text in the enlarged view can't be selected. A script tag can load `dist/zoom.iife.js`, which defines `MermaidLightboxZoom`. A page that doesn't import it gets none of it.
 - `enhanceMermaid()`, `enhanceImages()` and `enhanceLightbox()` take a `zoom` option.
 - The zoom buttons show their names above them on hover and keyboard focus. `zoom({ tooltips: false })` uses the browser's own tooltips.
 - New types: `ZoomOptions` and `ZoomText` from `/zoom`, and `LightboxZoom` and `LightboxShown`.
-- The zoom files have their own size budgets, and the size check fails if a core file contains zoom code.
-- The demo pages turn zoom on.
+- The zoom and source files have their own size budgets, and the size check fails if a core file contains code from either.
+- The demo pages turn on zoom and the source panel.
 - The demo pages have a light and dark mode toggle in the header. They follow the system until it is pressed.
 - Releases publish from a GitHub environment that only `main` can deploy to, and pnpm waits 3 days before resolving a newly published dependency version.
 - The README names the maintainer and how to support the work, and the package lists its author’s GitHub profile and `funding` links to GitHub Sponsors and Ko-fi.
