@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The package has moved to [merfolk-js/mermaid-kit](https://github.com/merfolk-js/mermaid-kit/tree/main/packages/mermaid-lightbox), where later versions are released. This repository is planned for archival.
+
 ## 0.10.1
 
 - Two `enhanceMermaid()` calls that find the same diagram no longer both act on it. The first call to give a diagram its button keeps it, as with `enhanceLightbox()`: one click opens one dialog, the second call no longer takes away or replaces the first's source button and panel, and `handle.open(diagram)` still opens the dialog of the call it is asked for. When the first call is destroyed, the other takes the diagram over.
