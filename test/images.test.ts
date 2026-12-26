@@ -44,7 +44,15 @@ describe('enhanceImages', () => {
     expect(button.parentElement).toBe(wrap);
     expect(button.getAttribute('aria-haspopup')).toBe('dialog');
     expect(button.getAttribute('aria-label')).toBe('Enlarge image: A cat');
-    expect(button.title).toBe('Enlarge image: A cat');
+    expect(button.hasAttribute('title')).toBe(false);
+    expect(button.classList.contains('mermaid-lightbox-tip')).toBe(true);
+  });
+
+  it('names the buttons with `title` instead of the chips when asked to', () => {
+    setup('<img src="/a.png" alt="A cat">', { tooltips: false });
+    expect($('.mermaid-lightbox-tip')).toBeNull();
+    expect($('.mermaid-enlarge').title).toBe('Enlarge image: A cat');
+    expect($('.mermaid-lightbox-close').title).toBe('Close enlarged image');
   });
 
   it('names an image without alt text plainly', () => {

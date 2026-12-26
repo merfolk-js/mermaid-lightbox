@@ -1,6 +1,7 @@
 import { cloneForLightbox } from './clone';
 import { diagramLabel } from './labels';
 import { type LightboxZoom, createLightbox } from './lightbox';
+import { nameButton, setAttribute } from './name';
 import { MAX_SCALE, MIN_SCALE, naturalSize } from './scale';
 
 export interface EnhanceText {
@@ -75,6 +76,12 @@ export interface EnhanceOptions {
   labels?: Record<string, string>;
   /** Replacement text for accessible names, for example to translate them. */
   text?: Partial<EnhanceText>;
+  /**
+   * Show the names of the buttons in small chips on hover and keyboard focus.
+   * `false` uses the browser's own tooltips, from `title`.
+   * @default true
+   */
+  tooltips?: boolean;
   /** Lets the dialog zoom: `zoom()` from the `/zoom` entry. */
   zoom?: LightboxZoom;
 }
@@ -122,16 +129,6 @@ function dedent(text: string) {
   return lines.map((line) => line.slice(indent)).join('\n');
 }
 
-const setAttribute = (el: Element, name: string, value: string) => {
-  if (el.getAttribute(name) !== value) el.setAttribute(name, value);
-};
-
-/** Name an icon button: for assistive technology, and as a tooltip for everyone else. */
-const setName = (button: Element, name: string) => {
-  setAttribute(button, 'aria-label', name);
-  setAttribute(button, 'title', name);
-};
-
 /**
  * Give every rendered Mermaid diagram an Enlarge button that opens it in a
  * modal dialog. Call it once, after or before `mermaid.run()`.
@@ -151,11 +148,12 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
     maxScale = MAX_SCALE,
     source = true,
     labels = {},
+    tooltips = true,
     zoom,
   } = options;
   const text = { ...DEFAULT_TEXT, ...options.text };
   const doc = root.nodeType === Node.DOCUMENT_NODE ? (root as Document) : root.ownerDocument!;
-  const lightbox = createLightbox(doc, closeOn, text.close, zoom);
+  const lightbox = createLightbox(doc, closeOn, text.close, tooltips, zoom);
 
   /**
    * A diagram's SVG, once Mermaid has finished drawing it. Mermaid builds the
@@ -279,7 +277,7 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
       if (holder.textContent !== code) holder.textContent = code!;
     }
     toggle ??= createButton(figure, TOGGLE_CLASS);
-    setName(toggle, text.source(label));
+    nameButton(toggle, text.source(label), tooltips);
     setAttribute(toggle, 'aria-expanded', String(!panel!.hidden));
   };
 
@@ -314,7 +312,7 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
       const label =
         (!button.hasAttribute(CREATED) && button.dataset.label) || diagramLabel(svg, labels);
       setAttribute(button, 'data-label', label);
-      setName(button, text.enlarge(label));
+      nameButton(button, text.enlarge(label), tooltips);
       setAttribute(figure, READY, '');
       if (figure.classList.contains(CLICKABLE_CLASS) !== openOnDiagramClick) {
         figure.classList.toggle(CLICKABLE_CLASS, openOnDiagramClick);

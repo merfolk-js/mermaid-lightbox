@@ -50,6 +50,12 @@ export interface ImageOptions {
   maxScale?: number;
   /** Replacement text for accessible names, for example to translate them. */
   text?: Partial<ImageText>;
+  /**
+   * Show the names of the buttons in small chips on hover and keyboard focus.
+   * `false` uses the browser's own tooltips, from `title`.
+   * @default true
+   */
+  tooltips?: boolean;
   /** Lets the dialog zoom: `zoom()` from the `/zoom` entry. */
   zoom?: LightboxZoom;
 }
