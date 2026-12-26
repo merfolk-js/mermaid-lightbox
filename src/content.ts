@@ -1,6 +1,6 @@
 import { copyWithUniqueIds } from './clone';
 import { type LightboxZoom, createLightbox } from './lightbox';
-import { nameButton } from './name';
+import { ICON_CLASS, type LightboxIcons, nameButton, setIcon } from './name';
 import type { Size } from './scale';
 
 export interface ContentText {
@@ -71,6 +71,14 @@ export interface ContentOptions<T extends Element = Element> {
    * @default true
    */
   tooltips?: boolean;
+  /**
+   * SVG markup to use for the buttons' icons, in place of the
+   * library's own. It goes into the page as it is, so it must be markup you
+   * trust, never user input. An icon that is missing or empty stays as it was.
+   * A button that came with the page keeps its own. `zoom()` has its own
+   * option for its buttons.
+   */
+  icons?: LightboxIcons;
   /** Lets the dialog zoom: `zoom()` from the `/zoom` entry. */
   zoom?: LightboxZoom;
 }
@@ -105,8 +113,8 @@ const ATTR = 'data-mermaid-lightbox';
 /** Marks a wrapper as added by a call, and says which one. */
 const CREATED = 'data-mermaid-lightbox-created';
 const HIDDEN_TAB_DELAY = 100;
-/** Never enlarged on their own: diagrams have their own dialog. */
-const SKIP = '.mermaid, .mermaid-figure, .mermaid-lightbox-host, .mermaid-lightbox';
+/** Never enlarged on their own: diagrams have their own dialog, and icons are the buttons'. */
+const SKIP = `.mermaid, .mermaid-figure, .mermaid-lightbox-host, .mermaid-lightbox, .${ICON_CLASS}`;
 
 const DEFAULT_TEXT: ContentText = {
   enlarge: (label) => (label ? `Enlarge: ${label}` : 'Enlarge'),
@@ -164,13 +172,14 @@ export function enhanceWith<T extends Element>(
     size = defaultSize,
     label = defaultLabel,
     tooltips = true,
+    icons = {},
     zoom,
   } = options;
   const text = { ...DEFAULT_TEXT, ...options.text };
   const skip = preset.skip ? `${SKIP}, ${preset.skip}` : SKIP;
   const owner = String(++calls);
   const doc = root.nodeType === Node.DOCUMENT_NODE ? (root as Document) : root.ownerDocument!;
-  const lightbox = createLightbox(doc, closeOn, text.close, tooltips, zoom);
+  const lightbox = createLightbox(doc, closeOn, text.close, tooltips, icons.close, zoom);
 
   // A <picture> chooses its image's source, so it is wrapped whole.
   const targetOf = (el: Element) =>
@@ -226,6 +235,7 @@ export function enhanceWith<T extends Element>(
         button.setAttribute('type', 'button');
         button.className = BUTTON_CLASS;
         button.setAttribute('aria-haspopup', 'dialog');
+        setIcon(button, icons.enlarge);
         wrap.append(button);
       }
       // Never a chip: it could reach out of a small element, and be cut off or make its

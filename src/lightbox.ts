@@ -1,4 +1,4 @@
-import { nameButton, quietTip } from './name';
+import { nameButton, quietTip, setIcon } from './name';
 import { type ScaleLimits, type Size, lightboxScale } from './scale';
 
 /** What the dialog is showing, as an add-on sees it. */
@@ -58,6 +58,7 @@ export function createLightbox(
   closeOn: readonly string[],
   closeName: string,
   tooltips: boolean,
+  closeIcon?: string,
   zoom?: LightboxZoom,
 ): Lightbox {
   const dialog = doc.createElement('dialog');
@@ -68,6 +69,7 @@ export function createLightbox(
   closeButton.type = 'button';
   closeButton.className = 'mermaid-lightbox-close';
   nameButton(closeButton, closeName, tooltips);
+  setIcon(closeButton, closeIcon);
   const inner = doc.createElement('div');
   inner.className = 'mermaid-lightbox-inner';
   panel.append(closeButton, inner);

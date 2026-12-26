@@ -58,6 +58,17 @@ describe('enhanceImages', () => {
     expect($('.mermaid-lightbox-close').title).toBe('Close enlarged image');
   });
 
+  it("puts the page's icons in the buttons, and keeps the names", () => {
+    const icons = { enlarge: '<svg id="larger"></svg>', close: '<svg id="shut"></svg>' };
+    setup('<img src="/a.png" alt="A cat">', { icons });
+    expect(
+      $('.mermaid-enlarge > .mermaid-lightbox-icon[aria-hidden="true"] > #larger'),
+    ).toBeTruthy();
+    expect($('.mermaid-lightbox-close > .mermaid-lightbox-icon > #shut')).toBeTruthy();
+    expect($('.mermaid-enlarge').getAttribute('aria-label')).toBe('Enlarge image: A cat');
+    expect($('.mermaid-enlarge').title).toBe('Enlarge image: A cat');
+  });
+
   it('names an image without alt text plainly', () => {
     setup('<img src="/a.png">');
     expect($('.mermaid-enlarge').getAttribute('aria-label')).toBe('Enlarge image');

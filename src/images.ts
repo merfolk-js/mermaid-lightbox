@@ -1,6 +1,7 @@
 import { enhanceWith } from './content';
 import type { ContentLightboxHandle } from './content';
 import type { LightboxZoom } from './lightbox';
+import type { LightboxIcons } from './name';
 import type { Size } from './scale';
 
 export interface ImageText {
@@ -57,6 +58,14 @@ export interface ImageOptions {
    * @default true
    */
   tooltips?: boolean;
+  /**
+   * SVG markup to use for the buttons' icons, in place of the
+   * library's own. It goes into the page as it is, so it must be markup you
+   * trust, never user input. An icon that is missing or empty stays as it was.
+   * A button that came with the page keeps its own. `zoom()` has its own
+   * option for its buttons.
+   */
+  icons?: LightboxIcons;
   /** Lets the dialog zoom: `zoom()` from the `/zoom` entry. */
   zoom?: LightboxZoom;
 }
