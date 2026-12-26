@@ -35,19 +35,19 @@ Pull requests are squash-merged, so the title becomes the commit message on `mai
 
 `.github/workflows/ci.yml` runs on every pull request and on `main`. The `ci` job passes only when every job before it does, so it is the one check to look at.
 
-| Job and step                  | What it checks                                                       | Run it locally                 |
-| ----------------------------- | -------------------------------------------------------------------- | ------------------------------ |
-| `checks`: Format              | Prettier formatting                                                  | `pnpm format:check`            |
-| `checks`: Code                | ESLint                                                               | `pnpm lint`                    |
-| `checks`: Mermaid diagrams    | The Mermaid diagrams in the Markdown files, with `@mermaid-lint/cli` | `pnpm lint:mermaid`            |
-| `checks`: Spelling            | typos, over the whole repository                                     | `pnpm lint:spelling`           |
-| `checks`: Unused files…       | knip: unused files, dependencies and exports                         | `pnpm lint:unused`             |
-| `checks`: Workflows           | actionlint (workflow correctness) and zizmor (workflow security)     | `pnpm lint:workflows`          |
-| `checks`: Types               | `tsc --noEmit`                                                       | `pnpm typecheck`               |
-| `checks`: Unit tests          | Vitest in happy-dom                                                  | `pnpm test`                    |
-| `checks`: Build, Size budgets | The build, then gzipped sizes, and no zoom code in the core bundles  | `pnpm build && pnpm test:size` |
-| `browsers` (6 jobs)           | The browser tests, one job per browser and Mermaid major             | `pnpm test:e2e`                |
-| `benchmarks`                  | Timings, in the job summary. Not a gate: it doesn't feed `ci`        | `pnpm bench`                   |
+| Job and step                  | What it checks                                                        | Run it locally                 |
+| ----------------------------- | --------------------------------------------------------------------- | ------------------------------ |
+| `checks`: Format              | Prettier formatting                                                   | `pnpm format:check`            |
+| `checks`: Code                | ESLint                                                                | `pnpm lint`                    |
+| `checks`: Mermaid diagrams    | The Mermaid diagrams in the Markdown files, with `@mermaid-lint/cli`  | `pnpm lint:mermaid`            |
+| `checks`: Spelling            | typos, over the whole repository                                      | `pnpm lint:spelling`           |
+| `checks`: Unused files…       | knip: unused files, dependencies and exports                          | `pnpm lint:unused`             |
+| `checks`: Workflows           | actionlint (workflow correctness) and zizmor (workflow security)      | `pnpm lint:workflows`          |
+| `checks`: Types               | `tsc --noEmit`                                                        | `pnpm typecheck`               |
+| `checks`: Unit tests          | Vitest in happy-dom                                                   | `pnpm test`                    |
+| `checks`: Build, Size budgets | The build, then gzipped sizes, and no add-on code in the core bundles | `pnpm build && pnpm test:size` |
+| `browsers` (6 jobs)           | The browser tests, one job per browser and Mermaid major              | `pnpm test:e2e`                |
+| `benchmarks`                  | Timings, in the job summary. Not a gate: it doesn't feed `ci`         | `pnpm bench`                   |
 
 `pnpm verify` runs every `checks` step. `pnpm verify:node` runs the ones that need only Node and the npm packages, leaving out typos, actionlint and zizmor; publishing runs it (`prepublishOnly`). Each `checks` step runs even when an earlier one fails, so one run lists every failure.
 

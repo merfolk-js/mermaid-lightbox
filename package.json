@@ -40,7 +40,9 @@
     ".": "./src/index.ts",
     "./style.css": "./src/style.css",
     "./zoom": "./src/zoom.ts",
-    "./zoom.css": "./src/zoom.css"
+    "./zoom.css": "./src/zoom.css",
+    "./source": "./src/source.ts",
+    "./source.css": "./src/source.css"
   },
   "publishConfig": {
     "access": "public",
@@ -54,7 +56,12 @@
         "types": "./dist/zoom.d.ts",
         "default": "./dist/zoom.js"
       },
-      "./zoom.css": "./dist/zoom.css"
+      "./zoom.css": "./dist/zoom.css",
+      "./source": {
+        "types": "./dist/source.d.ts",
+        "default": "./dist/source.js"
+      },
+      "./source.css": "./dist/source.css"
     }
   },
   "files": [
@@ -62,7 +69,7 @@
   ],
   "scripts": {
     "dev": "vite",
-    "build": "vite build && vite build --config vite.zoom.config.ts && tsc -p tsconfig.build.json && node scripts/copy-style.mjs",
+    "build": "vite build && vite build --config vite.zoom.config.ts && vite build --config vite.source.config.ts && tsc -p tsconfig.build.json && node scripts/copy-style.mjs",
     "demo": "pnpm build && node e2e/static-server.mjs",
     "demo:build": "pnpm build && node scripts/build-demo.mjs",
     "test": "vitest run",

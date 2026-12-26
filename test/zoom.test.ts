@@ -686,6 +686,7 @@ describe('zoom: the files', () => {
       expect(shipped).toContain('.mermaid-enlarge {');
       expect(shipped).not.toContain('@import');
       expect(shipped).not.toContain('mermaid-lightbox-zoom');
+      expect(shipped).not.toContain('mermaid-lightbox-source-panel');
       const zoomCss = readFileSync(join(out, 'zoom.css'), 'utf8');
       expect(zoomCss).toBe(readFileSync(`${src}zoom.css`, 'utf8'));
       expect(zoomCss).not.toContain('@import');
