@@ -90,9 +90,11 @@ const watchAnimations = (page: Page) =>
   group(page).evaluate((el) => {
     const names: string[] = [];
     (window as unknown as { started: string[] }).started = names;
-    el.addEventListener('animationstart', (event) =>
-      names.push((event as AnimationEvent).animationName),
-    );
+    el.addEventListener('animationstart', (event) => {
+      const { animationName, pseudoElement } = event as AnimationEvent;
+      // Not a button's name fading in, which is its `::after`.
+      if (!pseudoElement) names.push(animationName);
+    });
   });
 const startedAnimations = (page: Page) =>
   page.evaluate(() => (window as unknown as { started: string[] }).started);
@@ -698,10 +700,10 @@ test.describe('zoom', () => {
   /** The name above a button, as it is now. */
   const chip = (page: Page, name: string) =>
     button(page, name).evaluate((el) => {
-      const { content, opacity, transitionDuration } = getComputedStyle(el, '::after');
+      const { content, display, opacity, animationDuration } = getComputedStyle(el, '::after');
       // Some engines give the function and not what it comes to.
       const text = content.replace('attr(aria-label)', `"${el.getAttribute('aria-label')}"`);
-      return { text, opacity: Number(opacity), transitionDuration };
+      return { text, opacity: display === 'none' ? 0 : Number(opacity), animationDuration };
     });
 
   test('names a button above it on hover and keyboard focus', async ({ page }) => {
@@ -726,7 +728,7 @@ test.describe('zoom', () => {
   test('the names appear at once with reduced motion', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openZoomed(page);
-    expect((await chip(page, 'Zoom in')).transitionDuration).toBe('0s');
+    expect((await chip(page, 'Zoom in')).animationDuration).toBe('0s');
   });
 
   test("a page can restyle the buttons' names from the root", async ({ page }) => {
@@ -738,6 +740,8 @@ test.describe('zoom', () => {
       }`,
     });
     await openZoomed(page);
+    // It has no size to measure until it shows.
+    await button(page, 'Zoom in').hover();
     const style = await button(page, 'Zoom in').evaluate((el) => {
       const { backgroundColor, color, bottom } = getComputedStyle(el, '::after');
       return { backgroundColor, color, gap: parseFloat(bottom) - el.clientHeight };

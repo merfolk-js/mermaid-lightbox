@@ -93,6 +93,17 @@ describe('enhanceMermaid: creating the button', () => {
     expect(enlarge().classList.contains('mermaid-lightbox-tip')).toBe(true);
   });
 
+  it('destroy() takes the chip off a button that came with the page', () => {
+    const lightbox = setup(
+      `<div class="mermaid-figure"><pre class="mermaid">${RENDERED}</pre><button class="mermaid-enlarge"></button></div>`,
+    );
+    // Closing leaves the button focused, with its chip kept closed.
+    click(enlarge());
+    lightbox.close();
+    lightbox.destroy();
+    expect(enlarge().className).toBe('mermaid-enlarge');
+  });
+
   it('adds nothing to a diagram Mermaid has not drawn yet, then picks it up when it has', async () => {
     setup('<pre class="mermaid">flowchart LR</pre>');
     expect($$('.mermaid-enlarge')).toHaveLength(0);

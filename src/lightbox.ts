@@ -121,7 +121,7 @@ export function createLightbox(
     const returnTarget = opener;
     opener = null;
     if (!returnTarget) return;
-    if (tooltips) quietTip(returnTarget);
+    quietTip(returnTarget);
     returnTarget.focus();
   });
 
@@ -148,7 +148,7 @@ export function createLightbox(
       inner.replaceChildren(content.node);
       dialog.setAttribute('aria-label', content.name);
       nameButton(closeButton, content.close, tooltips);
-      if (tooltips) quietTip(closeButton);
+      quietTip(closeButton);
       dialog.showModal();
       size();
       inner.scrollTo?.(0, 0);

@@ -38,7 +38,7 @@ const look = (page: Page, selector: string) =>
     };
   });
 
-/** A button's name chip: whether it shows, and the box it takes, from its computed insets. */
+/** A button's name chip: how much of it shows, and the box it takes, from its computed insets. */
 const chip = (page: Page, selector: string) =>
   page.locator(selector).evaluate((el) => {
     const style = getComputedStyle(el, '::after');
@@ -48,7 +48,7 @@ const chip = (page: Page, selector: string) =>
     return {
       // Some engines give the function and not what it comes to.
       text: style.content.replace('attr(aria-label)', `"${el.getAttribute('aria-label')}"`),
-      opacity: Number(style.opacity),
+      opacity: style.display === 'none' ? 0 : Number(style.opacity),
       left: right - parseFloat(style.width),
       right,
       top,
@@ -56,6 +56,19 @@ const chip = (page: Page, selector: string) =>
       below: top - button.bottom,
     };
   });
+
+const shown = async (page: Page, selector: string) =>
+  expect.poll(async () => (await chip(page, selector)).opacity).toBe(1);
+
+/** How far the content of an element reaches past it, across and down. 0 is no scrollbar. */
+const overflow = (page: Page, selector: string) =>
+  page.locator(selector).evaluate((el) => ({
+    across: Math.max(0, el.scrollWidth - el.clientWidth),
+    down: Math.max(0, el.scrollHeight - el.clientHeight),
+  }));
+/** The page may be longer than the screen, but not wider. */
+const expectNoSidewaysScroll = async (page: Page) =>
+  expect((await overflow(page, 'html')).across).toBe(0);
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`the buttons are round and look like the zoom pill in ${colorScheme} mode`, async ({
@@ -78,34 +91,121 @@ for (const colorScheme of ['light', 'dark'] as const) {
   });
 }
 
-for (const placement of ['wrap', 'inside'] as const) {
-  test(`hover shows the buttons' names inside a narrow screen, with placement '${placement}'`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 320, height: 640 });
-    await setup(page, { placement });
-    const widths = () =>
-      page.evaluate(() => [document.documentElement.scrollWidth, document.body.scrollHeight]);
-    const before = await widths();
-    const shows = async (selector: string, text: string) => {
-      expect((await chip(page, selector)).opacity).toBe(0);
-      await page.locator(selector).hover();
-      await expect.poll(async () => (await chip(page, selector)).opacity).toBe(1);
-      const shown = await chip(page, selector);
-      expect(shown.text).toBe(`"${text}"`);
-      expect(shown.below).toBeCloseTo(8, 0);
-      expect(shown.left).toBeGreaterThanOrEqual(0);
-      expect(shown.right).toBeLessThanOrEqual(320);
-      expect(shown.top).toBeGreaterThanOrEqual(0);
-      expect(shown.bottom).toBeLessThanOrEqual(640);
-    };
-    await shows(SOURCE, 'Show flowchart source');
-    await shows(ENLARGE, 'Enlarge flowchart');
-    expect(await widths()).toEqual(before);
-    await page.locator(ENLARGE).click();
-    await shows(CLOSE, 'Close enlarged diagram');
-  });
+for (const dir of ['ltr', 'rtl'] as const) {
+  for (const placement of ['wrap', 'inside'] as const) {
+    test(`hover shows the buttons' names inside a phone's screen: ${placement}, ${dir}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.evaluate((dir) => (document.documentElement.dir = dir), dir);
+      // Boxes that would scroll if a name reached out of them.
+      await page.addStyleTag({ content: '#main, pre.mermaid { overflow: auto; }' });
+      await setup(page, { placement });
+      const settled = async () => {
+        await expectNoSidewaysScroll(page);
+        expect(await overflow(page, '#main')).toEqual({ across: 0, down: 0 });
+        expect(await overflow(page, 'pre.mermaid')).toEqual({ across: 0, down: 0 });
+      };
+      const shows = async (selector: string, text: string) => {
+        expect((await chip(page, selector)).opacity).toBe(0);
+        await page.locator(selector).hover();
+        await shown(page, selector);
+        const name = await chip(page, selector);
+        expect(name.text).toBe(`"${text}"`);
+        expect(name.below).toBeCloseTo(8, 0);
+        expect(name.left).toBeGreaterThanOrEqual(0);
+        expect(name.right).toBeLessThanOrEqual(390);
+        expect(name.top).toBeGreaterThanOrEqual(0);
+        expect(name.bottom).toBeLessThanOrEqual(844);
+        await settled();
+      };
+      await settled();
+      await shows(SOURCE, 'Show flowchart source');
+      await shows(ENLARGE, 'Enlarge flowchart');
+      await page.locator(ENLARGE).click();
+      await shows(CLOSE, 'Close enlarged diagram');
+      expect(await overflow(page, 'dialog.mermaid-lightbox')).toEqual({ across: 0, down: 0 });
+    });
+  }
 }
+
+/** Call `enhanceImages()` or `enhanceLightbox()` on `html`. */
+const enhanceHtml = (page: Page, call: string, html: string, options: object = {}) =>
+  page.evaluate(
+    ({ call, html, options }) => {
+      document.getElementById('main')!.innerHTML = html;
+      const { MermaidLightbox } = window as unknown as {
+        MermaidLightbox: Record<string, (options: object) => unknown>;
+      };
+      MermaidLightbox[call]!(options);
+    },
+    { call, html, options },
+  );
+
+const image = (width: number, alt: string) =>
+  `<img width="${width}" height="80" alt="${alt}" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='600'/%3E">`;
+
+test.describe('images and other elements name their button with `title`', () => {
+  test.beforeEach(({ page }) => page.setViewportSize({ width: 390, height: 844 }));
+
+  const expectTitle = async (page: Page, selector: string, title: string) => {
+    await page.locator(selector).hover();
+    await expect(page.locator(selector)).toHaveAttribute('title', title);
+    await expect(page.locator(selector)).toHaveAttribute('aria-label', title);
+    expect((await chip(page, selector)).text).toBe('none');
+  };
+
+  test('a short table in a box that scrolls sideways gets no scrollbar', async ({ page }) => {
+    await enhanceHtml(
+      page,
+      'enhanceLightbox',
+      '<div id="box" style="overflow-x: auto"><table aria-label="Prices" style="width: 200px; height: 46px"><tr><td>1</td></tr></table></div>',
+      { selector: 'table' },
+    );
+    // The button itself is 44px down, so it fits.
+    expect(await overflow(page, '#box')).toEqual({ across: 0, down: 0 });
+    await expectTitle(page, ENLARGE, 'Enlarge: Prices');
+    expect(await overflow(page, '#box')).toEqual({ across: 0, down: 0 });
+  });
+
+  for (const dir of ['ltr', 'rtl'] as const) {
+    test(`a narrow image at the left edge: ${dir}`, async ({ page }) => {
+      await page.evaluate((dir) => (document.documentElement.dir = dir), dir);
+      const style = 'position: absolute; left: 0; top: 0';
+      await enhanceHtml(
+        page,
+        'enhanceImages',
+        `<div style="${style}">${image(100, 'A cat asleep on a warm windowsill')}</div>`,
+      );
+      await expectNoSidewaysScroll(page);
+      await expectTitle(page, ENLARGE, 'Enlarge image: A cat asleep on a warm windowsill');
+      await expectNoSidewaysScroll(page);
+    });
+  }
+
+  test('two columns of images', async ({ page }) => {
+    await page.evaluate(() => (document.documentElement.dir = 'rtl'));
+    await enhanceHtml(
+      page,
+      'enhanceImages',
+      `<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; direction: ltr; margin-inline: -24px">${image(160, 'The first of two photos')}${image(160, 'The second of two photos')}</div>`,
+    );
+    const left = `span:first-child > ${ENLARGE}`;
+    await expectNoSidewaysScroll(page);
+    await expectTitle(page, left, 'Enlarge image: The first of two photos');
+    await expectNoSidewaysScroll(page);
+  });
+
+  test("the dialog's close button still has a chip", async ({ page }) => {
+    await enhanceHtml(page, 'enhanceImages', image(300, 'A cat'));
+    await page.locator(ENLARGE).click();
+    await page.locator(CLOSE).hover();
+    await shown(page, CLOSE);
+    await page.keyboard.press('Escape');
+    await expect(page.locator(ENLARGE)).toBeFocused();
+    await expect(page.locator(ENLARGE)).toHaveAttribute('class', 'mermaid-enlarge');
+  });
+});
 
 test('a long name wraps', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });

@@ -1,7 +1,7 @@
 import { cloneForLightbox } from './clone';
 import { diagramLabel } from './labels';
 import { type LightboxZoom, createLightbox } from './lightbox';
-import { nameButton, setAttribute } from './name';
+import { nameButton, removeTip, setAttribute } from './name';
 import { MAX_SCALE, MIN_SCALE, naturalSize } from './scale';
 
 export interface EnhanceText {
@@ -79,6 +79,7 @@ export interface EnhanceOptions {
   /**
    * Show the names of the buttons in small chips on hover and keyboard focus.
    * `false` uses the browser's own tooltips, from `title`.
+   * `zoom()` has its own option for its buttons.
    * @default true
    */
   tooltips?: boolean;
@@ -475,6 +476,8 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
       for (const figure of root.querySelectorAll(`[${READY}]`)) {
         figure.removeAttribute(READY);
         figure.classList.remove(HOST_CLASS, CLICKABLE_CLASS);
+        // A button that came with the page stays.
+        [...figure.children].forEach(removeTip);
       }
     },
   };

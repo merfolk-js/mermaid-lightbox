@@ -65,8 +65,9 @@ export interface ContentOptions<T extends Element = Element> {
   /** Replacement text for accessible names, for example to translate them. */
   text?: Partial<ContentText>;
   /**
-   * Show the names of the buttons in small chips on hover and keyboard focus.
-   * `false` uses the browser's own tooltips, from `title`.
+   * Show the name of the dialog's close button in a small chip on hover and
+   * keyboard focus. `false` uses the browser's own tooltip, from `title`, as the
+   * Enlarge buttons always do. `zoom()` has its own option for its buttons.
    * @default true
    */
   tooltips?: boolean;
@@ -227,7 +228,9 @@ export function enhanceWith<T extends Element>(
         button.setAttribute('aria-haspopup', 'dialog');
         wrap.append(button);
       }
-      nameButton(button, text.enlarge(label(el)), tooltips);
+      // Never a chip: it could reach out of a small element, and be cut off or make its
+      // surroundings scroll.
+      nameButton(button, text.enlarge(label(el)), false);
       wrap.classList.toggle(CLICKABLE_CLASS, openOnClick);
     }
     // A wrapper whose element has gone.

@@ -249,7 +249,11 @@ html:has(.mermaid-lightbox[open]) {
   align-self: flex-end;
   width: 2.5rem;
   height: 2.5rem;
-  margin-right: -0.5rem;
+  margin-inline-end: -0.5rem;
+}
+/* On a page that reads right to left it is at the top left. */
+.mermaid-lightbox-close:dir(rtl) {
+  --mermaid-lightbox-tip-inset: calc(100% + var(--mermaid-lightbox-tip-gap, 0.5rem)) auto auto 0;
 }
 .mermaid-lightbox-inner {
   display: flex;

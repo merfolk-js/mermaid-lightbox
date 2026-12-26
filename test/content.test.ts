@@ -47,15 +47,15 @@ describe('enhanceLightbox', () => {
     expect($$('.mermaid-lightbox-image')).toHaveLength(0);
   });
 
-  it.each([true, false])('names the buttons in chips or with `title`: tooltips %s', (tooltips) => {
+  it.each([true, false])('names only the close button in a chip: tooltips %s', (tooltips) => {
     setup('<table aria-label="Prices"></table>', { selector: 'table', tooltips });
-    for (const [selector, name] of [
-      ['.mermaid-enlarge', 'Enlarge: Prices'],
-      ['.mermaid-lightbox-close', 'Close enlarged view'],
+    for (const [selector, name, chip] of [
+      ['.mermaid-enlarge', 'Enlarge: Prices', false],
+      ['.mermaid-lightbox-close', 'Close enlarged view', tooltips],
     ] as const) {
       expect($(selector).getAttribute('aria-label')).toBe(name);
-      expect($(selector).getAttribute('title')).toBe(tooltips ? null : name);
-      expect($(selector).classList.contains('mermaid-lightbox-tip')).toBe(tooltips);
+      expect($(selector).getAttribute('title')).toBe(chip ? null : name);
+      expect($(selector).classList.contains('mermaid-lightbox-tip')).toBe(chip);
     }
   });
 

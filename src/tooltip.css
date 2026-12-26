@@ -22,10 +22,13 @@
 :where(.mermaid-lightbox-tip) {
   position: relative;
 }
-/* Long names wrap, as they could otherwise reach past the edge of the screen.
-   `z-index`, as what the chip covers often comes after it in the page. */
+/* Not displayed until it shows: a chip that is only transparent still takes up
+   space, and can give what it reaches out of a scrollbar. So it fades in, but
+   goes at once. Long names wrap, as they could otherwise reach past the edge of
+   the screen. `z-index`, as what the chip covers often comes after it in the page. */
 .mermaid-lightbox-tip::after {
   content: attr(aria-label);
+  display: none;
   position: absolute;
   inset: var(
     --mermaid-lightbox-tip-inset,
@@ -42,29 +45,33 @@
   font-size: 0.75rem;
   overflow-wrap: anywhere;
   white-space: normal;
-  opacity: 0;
   pointer-events: none;
   transform: translateX(var(--mermaid-lightbox-tip-shift, -50%));
-  transition: opacity 0.12s;
+  animation: mermaid-lightbox-tip 0.12s backwards;
+}
+@keyframes mermaid-lightbox-tip {
+  from {
+    opacity: 0;
+  }
 }
 .mermaid-lightbox-tip:not(.mermaid-lightbox-tip-quiet):focus-visible::after {
-  opacity: 1;
+  display: block;
 }
 /* A touch leaves its button hovered, so there only the keyboard shows the chip. */
 @media (hover: hover) {
   /* One name at a time, or the focused button's could cover its neighbour's. */
   :has(> .mermaid-lightbox-tip:hover) > .mermaid-lightbox-tip:not(:hover)::after {
-    opacity: 0;
+    display: none;
   }
   .mermaid-lightbox-tip:hover:not(:focus-visible)::after,
   .mermaid-lightbox-tip-quiet:hover::after {
-    opacity: 1;
-    transition-delay: 0.3s;
+    display: block;
+    animation-delay: 0.3s;
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .mermaid-lightbox-tip::after {
-    transition-duration: 0s;
+    animation-duration: 0s;
   }
 }
 @media (forced-colors: active) {
