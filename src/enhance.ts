@@ -1,7 +1,14 @@
 import { cloneForLightbox } from './clone';
 import { diagramLabel } from './labels';
 import { type LightboxZoom, createLightbox } from './lightbox';
-import { type LightboxIcons, nameButton, removeTip, setAttribute, setIcon } from './name';
+import {
+  ICON_CLASS,
+  type LightboxIcons,
+  nameButton,
+  removeTip,
+  setAttribute,
+  setIcon,
+} from './name';
 import { MAX_SCALE, MIN_SCALE, naturalSize } from './scale';
 
 export interface EnhanceText {
@@ -171,16 +178,20 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
   const lightbox = createLightbox(doc, closeOn, text.close, tooltips, icons.close, zoom);
 
   /**
+   * The first SVG in a diagram's element, finished or not. With `placement:
+   * 'inside'` the element also holds the buttons, and their icons don't count.
+   */
+  const drawingIn = (diagram: Element) =>
+    [...diagram.querySelectorAll('svg')].find((svg) => !svg.closest(`.${ICON_CLASS}`));
+
+  /**
    * A diagram's SVG, once Mermaid has finished drawing it. Mermaid builds the
    * SVG inside the element, in a temporary `<div id="d…">`, and swaps in the
    * finished one at the end; a copy made before that is incomplete and has no
    * size.
    */
   const renderedSvg = (diagram: Element) => {
-    // With `placement: 'inside'` the element also holds the buttons, and their icons.
-    const svg = [...diagram.querySelectorAll('svg')].find(
-      (el) => !el.closest('.mermaid-lightbox-icon'),
-    );
+    const svg = drawingIn(diagram);
     const parent = svg?.parentElement;
     const drawing = parent !== diagram && !!svg?.id && parent?.id === `d${svg.id}`;
     return svg && !drawing ? svg : null;
@@ -204,8 +215,10 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
    */
   const sources = new WeakMap<Element, string>();
   const capture = (diagram: Element) => {
-    if (diagram.querySelector('svg')) return;
-    const code = dedent(diagram.textContent ?? '');
+    if (drawingIn(diagram)) return;
+    // Not the text of a button beside the source, such as its icon's <title>.
+    const nodes = [...diagram.childNodes].filter((node) => node.nodeName !== 'BUTTON');
+    const code = dedent(nodes.map((node) => node.textContent).join(''));
     if (code) sources.set(diagram, code);
   };
   /** Each diagram's source panel. It outlives a redraw, so it stays open through one. */

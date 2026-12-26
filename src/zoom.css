@@ -190,6 +190,7 @@
 @media (forced-colors: active) {
   .mermaid-lightbox-zoom {
     border: 1px solid ButtonText;
+    color: ButtonText;
   }
   .mermaid-lightbox-zoom > button::before {
     forced-color-adjust: none;

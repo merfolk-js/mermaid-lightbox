@@ -423,4 +423,27 @@ test.describe('icons', () => {
     await expect(zoomIn).not.toHaveAttribute('aria-disabled');
     expect(await opacity(ZOOM_IN)).toBe('1');
   });
+
+  for (const colorScheme of ['light', 'dark'] as const) {
+    test(`markup shows in forced colours: ${colorScheme}`, async ({ page, browserName }) => {
+      test.skip(browserName !== 'chromium', 'only Chromium emulates forced colours in full');
+      await page.emulateMedia({ forcedColors: 'active', colorScheme });
+      await enhanceWithZoom(page, { icons: { zoomOut: SQUARE } }, { icons: { close: SQUARE } });
+      await addDiagrams(page, [FLOWCHART]);
+      await page.locator(ENLARGE).click();
+      for (const [selector, painted] of [
+        [CLOSE, CLOSE],
+        // The pill paints what is behind its buttons.
+        [ZOOM_OUT, PILL],
+      ] as const) {
+        const { background } = await look(page, painted);
+        const stroke = await page
+          .locator(`${selector} svg`)
+          .evaluate((el) => getComputedStyle(el).stroke);
+        // Without the alpha: the pill lets a little of what is behind it through.
+        const channels = (colour: string) => colour.match(/[\d.]+/g)!.slice(0, 3);
+        expect(channels(stroke), selector).not.toEqual(channels(background));
+      }
+    });
+  }
 });

@@ -1,6 +1,6 @@
 import { copyWithUniqueIds } from './clone';
 import { type LightboxZoom, createLightbox } from './lightbox';
-import { type LightboxIcons, nameButton, setIcon } from './name';
+import { ICON_CLASS, type LightboxIcons, nameButton, setIcon } from './name';
 import type { Size } from './scale';
 
 export interface ContentText {
@@ -114,8 +114,7 @@ const ATTR = 'data-mermaid-lightbox';
 const CREATED = 'data-mermaid-lightbox-created';
 const HIDDEN_TAB_DELAY = 100;
 /** Never enlarged on their own: diagrams have their own dialog, and icons are the buttons'. */
-const SKIP =
-  '.mermaid, .mermaid-figure, .mermaid-lightbox-host, .mermaid-lightbox, .mermaid-lightbox-icon';
+const SKIP = `.mermaid, .mermaid-figure, .mermaid-lightbox-host, .mermaid-lightbox, .${ICON_CLASS}`;
 
 const DEFAULT_TEXT: ContentText = {
   enlarge: (label) => (label ? `Enlarge: ${label}` : 'Enlarge'),

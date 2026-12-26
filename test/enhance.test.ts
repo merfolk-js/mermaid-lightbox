@@ -784,6 +784,27 @@ describe('enhanceMermaid: icons', () => {
     expect(dialog().open).toBe(false);
   });
 
+  it('reads a new source from beside the buttons, without the text in their icons', () => {
+    const titled = '<svg><title>Icon</title></svg>';
+    setup('<pre class="mermaid">flowchart LR\n  A</pre>', {
+      icons: { enlarge: titled, source: titled },
+      placement: 'inside',
+      observe: false,
+    });
+    const pre = $('pre.mermaid');
+    render(pre);
+    handle!.refresh();
+    expect($('.mermaid-source').textContent).toBe('flowchart LR\n  A');
+    pre.querySelector(':scope > svg')!.replaceWith('flowchart LR\n  B');
+    handle!.refresh();
+    expect($$('pre.mermaid > button')).toHaveLength(2);
+    // The panel catches up once the new source is drawn.
+    pre.firstChild!.remove();
+    pre.insertAdjacentHTML('afterbegin', RENDERED);
+    handle!.refresh();
+    expect($('.mermaid-source').textContent).toBe('flowchart LR\n  B');
+  });
+
   it('settles, and destroy() leaves nothing behind', async () => {
     setup(DRAWN, { icons });
     await settle();

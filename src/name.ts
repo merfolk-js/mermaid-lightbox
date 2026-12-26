@@ -4,7 +4,7 @@ const TIP_CLASS = 'mermaid-lightbox-tip';
 const QUIET_CLASS = `${TIP_CLASS}-quiet`;
 
 /** Holds a page's own icon, in place of the stylesheet's. */
-const ICON_CLASS = 'mermaid-lightbox-icon';
+export const ICON_CLASS = 'mermaid-lightbox-icon';
 /** Switches off the stylesheet's icon on the button that has one. */
 const HAS_ICON_CLASS = 'mermaid-lightbox-has-icon';
 

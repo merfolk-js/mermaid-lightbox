@@ -215,13 +215,14 @@
 }
 /* High contrast modes replace background colours, which would hide a mask's
    fill; paint it with the system button text colour instead, and draw the edge
-   that the background no longer shows. */
+   that the background no longer shows. A page's own icon takes `color`. */
 @media (forced-colors: active) {
   .mermaid-enlarge,
   .mermaid-source-toggle,
   .mermaid-lightbox-close {
     border: 1px solid ButtonText;
     background: Canvas;
+    color: ButtonText;
   }
   .mermaid-enlarge::before,
   .mermaid-source-toggle::before,
