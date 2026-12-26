@@ -291,3 +291,136 @@ test('a page can restyle every control from the root', async ({ page }) => {
     });
   }
 });
+
+test.describe('icons', () => {
+  const ZOOM_IN = '.mermaid-lightbox-zoom-in';
+  const ZOOM_OUT = '.mermaid-lightbox-zoom-out';
+  // Space around it, as in a template string, which a <pre> would otherwise show.
+  const SQUARE = `
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
+      <title>Not the name</title>
+      <path d="M2 2h20v20H2z" />
+      <circle cx="12" cy="12" r="6" fill="rgb(255, 0, 0)" />
+    </svg>
+  `;
+
+  const maskOf = (page: Page, selector: string) =>
+    page.locator(selector).evaluate((el) => getComputedStyle(el, '::before').maskImage);
+
+  /** Where a button's own icon is, from the middle of the button, and how large. */
+  const iconBox = (page: Page, selector: string) =>
+    page.locator(selector).evaluate((el) => {
+      const button = el.getBoundingClientRect();
+      const svg = el.querySelector('svg')!.getBoundingClientRect();
+      return {
+        width: Math.round(svg.width),
+        height: Math.round(svg.height),
+        across: Math.round(svg.x + svg.width / 2 - button.x - button.width / 2),
+        down: Math.round(svg.y + svg.height / 2 - button.y - button.height / 2),
+      };
+    });
+
+  test('a page can replace each one from the root, and set their size', async ({ page }) => {
+    await setup(page, {}, true);
+    await page.locator(ENLARGE).click();
+    const icons = {
+      enlarge: ENLARGE,
+      source: SOURCE,
+      close: CLOSE,
+      'zoom-in': ZOOM_IN,
+      'zoom-out': ZOOM_OUT,
+      fit: '.mermaid-lightbox-zoom-fit',
+    };
+    const before = new Map<string, string>();
+    for (const [name, selector] of Object.entries(icons)) {
+      before.set(name, await maskOf(page, selector));
+      expect(before.get(name), name).toContain('data:image/svg+xml');
+    }
+    const url = (name: string) =>
+      `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' id='${name}'/%3E`;
+    const rules = Object.keys(icons).map(
+      (name) => `--mermaid-lightbox-icon-${name}: url("${url(name)}");`,
+    );
+    await page.addStyleTag({
+      content: `:root { --mermaid-lightbox-icon-size: 21px; ${rules.join('')} }`,
+    });
+    for (const [name, selector] of Object.entries(icons)) {
+      const mask = await maskOf(page, selector);
+      expect(mask, name).not.toBe(before.get(name));
+      expect(mask, name).toContain(`id='${name}'`);
+      const width = await page
+        .locator(selector)
+        .evaluate((el) => getComputedStyle(el, '::before').width);
+      expect(width, name).toBe('21px');
+    }
+  });
+
+  test('markup takes the place of the mask, at its size, and keeps the names', async ({ page }) => {
+    await setup(page, {
+      icons: { enlarge: SQUARE, source: SQUARE, close: SQUARE },
+      placement: 'inside',
+    });
+    await expect(
+      page.getByRole('button', { name: 'Enlarge flowchart', exact: true }),
+    ).toBeVisible();
+    const toggle = page.getByRole('button', { name: 'Show flowchart source', exact: true });
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    // The pointer is on the button, not on an <svg>, which in a diagram has a cursor of its own.
+    const cursor = await toggle.evaluate((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(x + width / 2, y + height / 2)!;
+      return { onButton: hit === el, cursor: getComputedStyle(hit).cursor };
+    });
+    expect(cursor).toEqual({ onButton: true, cursor: 'pointer' });
+    await page.locator(ENLARGE).click();
+    const close = page.getByRole('button', { name: 'Close enlarged diagram', exact: true });
+    await expect(close.locator('svg')).toBeVisible();
+    for (const [selector, size] of [
+      [ENLARGE, 16],
+      [SOURCE, 16],
+      [CLOSE, 18],
+    ] as const) {
+      expect(await iconBox(page, selector), selector).toEqual({
+        width: size,
+        height: size,
+        across: 0,
+        down: 0,
+      });
+      const drawn = await page.locator(selector).evaluate((el) => {
+        const [svg, circle] = [el.querySelector('svg')!, el.querySelector('circle')!];
+        return {
+          mask: getComputedStyle(el, '::before').display,
+          inButtonColour: getComputedStyle(svg).stroke === getComputedStyle(el).color,
+          ownColour: getComputedStyle(circle).fill,
+        };
+      });
+      expect(drawn, selector).toEqual({
+        mask: 'none',
+        inButtonColour: true,
+        ownColour: 'rgb(255, 0, 0)',
+      });
+    }
+    await close.click();
+    await expect(page.locator(ENLARGE)).toBeFocused();
+  });
+
+  test('a zoom button with nothing to do dims its own icon too', async ({ page }) => {
+    await enhanceWithZoom(page, { max: 1, icons: { zoomIn: SQUARE, zoomOut: SQUARE } });
+    await addDiagrams(page, [FLOWCHART]);
+    await page.locator(ENLARGE).click();
+    const zoomIn = page.getByRole('button', { name: 'Zoom in', exact: true });
+    const zoomOut = page.getByRole('button', { name: 'Zoom out', exact: true });
+    const opacity = (selector: string) =>
+      page
+        .locator(`${selector} > .mermaid-lightbox-icon`)
+        .evaluate((el) => getComputedStyle(el).opacity);
+    await expect(zoomIn).toHaveAttribute('aria-disabled', 'true');
+    expect(await opacity(ZOOM_IN)).toBe('0.32');
+    expect(await iconBox(page, ZOOM_IN)).toEqual({ width: 18, height: 18, across: 0, down: 0 });
+    await zoomOut.click();
+    await expect(zoomIn).not.toHaveAttribute('aria-disabled');
+    expect(await opacity(ZOOM_IN)).toBe('1');
+  });
+});
