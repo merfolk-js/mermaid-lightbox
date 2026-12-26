@@ -994,6 +994,32 @@ describe('enhanceMermaid: sourcePanel', () => {
     expect(sourceShown(`<pre class="mermaid" data-mermaid-source-text="pie">x</pre>`)).toBe('pie');
   });
 
+  it("falls back to the page's own block, without what is beside the code", () => {
+    const after = `<pre class="mermaid">${RENDERED}</pre>`;
+    const code = '<pre>\n  <b>flowchart</b> LR\n    A\n</pre>';
+    const blocks = [
+      `<div class="mermaid-source" hidden><button>Copy</button><i>mermaid</i>${code}</div>`,
+      code.replace('<pre>', '<pre class="mermaid-source" hidden>'),
+    ];
+    for (const block of blocks) {
+      for (const html of [after + block, `<div class="mermaid-figure">${after}${block}</div>`]) {
+        for (const placement of ['wrap', 'inside'] as const) {
+          expect(sourceShown(html, { placement }), html).toBe('flowchart LR\n  A');
+          handle!.destroy();
+        }
+      }
+    }
+  });
+
+  it("prefers the source it read, and the one the page names, to the page's block", () => {
+    const block = '<pre class="mermaid-source" hidden>themed</pre>';
+    expect(sourceShown(`<pre class="mermaid">${SOURCE}</pre>${block}`)).toBe(SOURCE);
+    handle!.destroy();
+    expect(
+      sourceShown(`<pre class="mermaid" data-mermaid-source-text="pie">${RENDERED}</pre>${block}`),
+    ).toBe('pie');
+  });
+
   it('tells it no source when it knows none', () => {
     expect(sourceShown(`<pre class="mermaid">${RENDERED}</pre>`)).toBeUndefined();
   });

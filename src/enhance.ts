@@ -248,12 +248,6 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
     return scope ? !/^(off|false)$/.test(scope.getAttribute(SOURCE_ATTR)!) : otherwise;
   };
 
-  /** A diagram's source as text, if the page names it or the library read it. */
-  const sourceOf = (diagram: Element) => {
-    const given = diagram.getAttribute(SOURCE_TEXT_ATTR);
-    return given === null ? sources.get(diagram) : dedent(given);
-  };
-
   /**
    * A source block that came with the page: a `.mermaid-source` in the figure
    * or right after it. A site can build one with its own highlighting, which
@@ -265,6 +259,20 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
       buttonOf(figure, SOURCE_CLASS) ??
       (next?.matches(`.${SOURCE_CLASS}:not([${CREATED}])`) ? (next as HTMLElement) : null)
     );
+  };
+
+  /**
+   * A diagram's source as text: what the page names, what the library read, or
+   * else the text of the page's own block. Of that, only the `<pre>` if it has
+   * one, as a highlighter can put a language name or a button beside the code.
+   */
+  const sourceOf = (diagram: Element) => {
+    const named = diagram.getAttribute(SOURCE_TEXT_ATTR);
+    if (named !== null) return dedent(named);
+    const figure = figureOf(diagram);
+    const block = figure && givenPanel(figure);
+    const code = (block?.querySelector('pre') ?? block)?.textContent;
+    return sources.get(diagram) ?? (code ? dedent(code) : undefined);
   };
 
   const createFigure = (diagram: Element): Element => {
