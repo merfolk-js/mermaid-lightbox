@@ -1,6 +1,6 @@
 {
   "name": "@merfolk-js/mermaid-lightbox",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "description": "Framework-agnostic lightbox for Mermaid diagrams: an accessible <dialog> that enlarges a diagram without duplicating IDs.",
   "license": "MIT",
   "author": {

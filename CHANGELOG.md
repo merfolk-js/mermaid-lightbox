@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.10.1
+
+- Two `enhanceMermaid()` calls that find the same diagram no longer both act on it. The first call to give a diagram its button keeps it, as with `enhanceLightbox()`: one click opens one dialog, the second call no longer takes away or replaces the first's source button and panel, and `handle.open(diagram)` still opens the dialog of the call it is asked for. When the first call is destroyed, the other takes the diagram over.
+- `destroy()` on an `enhanceMermaid()` handle removes only what that call added. Before, it also removed the buttons of other `enhanceMermaid()` calls, and the wrapper of an image or element that `enhanceImages()` or `enhanceLightbox()` had enhanced, along with the image or element in it.
+- With `sourcePanel()`, the close button's name no longer covers the panel's Copy button while the source is open. It shows beside the two buttons, as the source button's name does.
+
 ## 0.10.0
 
 - **The enlarged view can show a diagram's Mermaid source**, as an opt-in add-on: import `sourcePanel` from `@merfolk-js/mermaid-lightbox/source`, load `@merfolk-js/mermaid-lightbox/source.css` and pass `sourcePanel: sourcePanel()` to `enhanceMermaid()`. A button beside the close button opens the source beside the diagram, or over it on a narrow screen or where the diagram would be cut off beside it, with a Copy button. It works with and without zoom. A script tag can load `dist/source.iife.js`, which defines `MermaidLightboxSource`. A page that doesn't import it gets none of it.

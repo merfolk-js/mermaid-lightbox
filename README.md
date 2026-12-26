@@ -72,7 +72,7 @@ Call `enhanceMermaid()` once, before or after Mermaid runs. It watches the page,
 | `zoom`               | off          | `zoom()` from the `/zoom` entry, to zoom in the dialog. See [Zoom](#zoom).                                                                                                                                                  |
 | `sourcePanel`        | off          | `sourcePanel()` from the `/source` entry, to show the source in the dialog. See [Source in the enlarged view](#source-in-the-enlarged-view).                                                                                |
 
-`enhanceMermaid()` returns `{ dialog, refresh(), open(diagram), close(), destroy() }`. `destroy()` removes everything the call added.
+`enhanceMermaid()` returns `{ dialog, refresh(), open(diagram), close(), destroy() }`. `destroy()` removes everything the call added. When two calls find the same diagram, the first to give it a button keeps it, until that call is destroyed.
 
 The helpers are exported too: `cloneForLightbox(svg)`, `copyWithUniqueIds(el)`, `lightboxScale(natural, available, limits?)`, `naturalSize(svg)` and `diagramLabel(svg, custom?)`.
 

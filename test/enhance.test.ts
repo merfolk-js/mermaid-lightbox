@@ -5,6 +5,7 @@ import {
   type LightboxHandle,
   type LightboxPanel,
   type LightboxZoom,
+  enhanceImages,
   enhanceMermaid,
 } from '../src/index';
 
@@ -1059,5 +1060,106 @@ describe('enhanceMermaid: destroy()', () => {
     handle = undefined;
     expect($('pre.mermaid').className).toBe('mermaid');
     expect($$('.mermaid-enlarge')).toHaveLength(0);
+  });
+});
+
+describe('enhanceMermaid: two calls that find the same diagram', () => {
+  const SOURCE = 'flowchart LR\n  A --- B';
+  const ALL = '.mermaid-figure, .mermaid-enlarge, .mermaid-source-toggle, pre.mermaid-source';
+  const others: LightboxHandle[] = [];
+  const toggle = () => $<HTMLButtonElement>('.mermaid-source-toggle');
+
+  /** Two calls on a page whose diagram both saw before Mermaid drew it. */
+  function setupTwo(second?: EnhanceOptions, html = `<pre class="mermaid">${SOURCE}</pre>`) {
+    const first = setup(html);
+    const other = enhanceMermaid(second);
+    others.push(other);
+    for (const pre of $$('pre.mermaid')) render(pre);
+    first.refresh();
+    other.refresh();
+    return [first, other] as const;
+  }
+
+  afterEach(() => {
+    for (const other of others.splice(0)) other.destroy();
+  });
+
+  it('leaves the diagram to the first call, so one click opens one dialog', () => {
+    const [first, second] = setupTwo();
+    expect($$(ALL)).toHaveLength(4);
+    click(enlarge());
+    expect([first.dialog.open, second.dialog.open]).toEqual([true, false]);
+    first.close();
+    click($('pre.mermaid svg'));
+    expect([first.dialog.open, second.dialog.open]).toEqual([true, false]);
+  });
+
+  it.each(['wrap', 'inside'] as const)(
+    "leaves it alone when the second call has placement '%s'",
+    (placement) => {
+      setupTwo({ placement });
+      expect($$('.mermaid-enlarge')).toHaveLength(1);
+      expect($('.mermaid').classList.contains('mermaid-lightbox-host')).toBe(false);
+    },
+  );
+
+  it('keeps one source panel, which the button still opens after either call looks again', () => {
+    const [first, second] = setupTwo();
+    for (const call of [second, first, second]) {
+      call.refresh();
+      const panels = $$('pre.mermaid-source');
+      expect(panels).toHaveLength(1);
+      click(toggle());
+      expect(panels[0]!.hidden).toBe(false);
+      expect(toggle().getAttribute('aria-expanded')).toBe('true');
+      click(toggle());
+      expect(panels[0]!.hidden).toBe(true);
+    }
+  });
+
+  it("keeps the first call's source button when the second has source: false", () => {
+    const [, second] = setupTwo({ source: false });
+    second.refresh();
+    expect($$(ALL)).toHaveLength(4);
+  });
+
+  it('still opens the dialog of the call it is asked for', () => {
+    const [first, second] = setupTwo();
+    second.open($('pre.mermaid'));
+    expect([first.dialog.open, second.dialog.open]).toEqual([false, true]);
+  });
+
+  it("destroy() leaves the other call's diagram as it was", () => {
+    const [, second] = setupTwo();
+    second.destroy();
+    expect($$(ALL)).toHaveLength(4);
+    expect($('.mermaid-figure').hasAttribute('data-mermaid-lightbox-ready')).toBe(true);
+  });
+
+  it('hands the diagram to the second call when the first is destroyed', async () => {
+    const [first, second] = setupTwo();
+    first.destroy();
+    await settle();
+    expect($$(ALL)).toHaveLength(4);
+    click(enlarge());
+    expect(second.dialog.open).toBe(true);
+  });
+
+  it('hands over a figure that came with the page, too', () => {
+    const html = `<div class="mermaid-figure"><pre class="mermaid">${SOURCE}</pre></div>`;
+    const [first, second] = setupTwo(undefined, html);
+    first.destroy();
+    second.refresh();
+    click(enlarge());
+    expect(second.dialog.open).toBe(true);
+  });
+
+  it("destroy() leaves an image's button and the image alone", () => {
+    document.body.innerHTML = '<img alt="A cat" src="/a.png">';
+    Object.defineProperty($('img'), 'naturalWidth', { value: 100 });
+    Object.defineProperty($('img'), 'naturalHeight', { value: 100 });
+    others.push(enhanceImages());
+    enhanceMermaid().destroy();
+    expect($$('.mermaid-lightbox-item > :is(img, .mermaid-enlarge)')).toHaveLength(2);
   });
 });
