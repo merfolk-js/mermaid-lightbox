@@ -101,20 +101,20 @@
   visibility: hidden;
 }
 
-/* Beside the content, in 22rem and a gap of 1rem that padding makes. The close
+/* Beside the content, in 22rem and a gap of 2rem that padding makes. The close
    button reaches back over it, and zoom's buttons centre in what is left. */
 .mermaid-lightbox-source-beside .mermaid-lightbox-source-panel {
   inset-inline-start: auto;
   width: 22rem;
 }
 .mermaid-lightbox-source-beside .mermaid-lightbox-panel {
-  padding-inline-end: 24rem;
+  padding-inline-end: 25rem;
 }
 .mermaid-lightbox-source-beside .mermaid-lightbox-close {
-  margin-inline-end: -23.5rem;
+  margin-inline-end: -24.5rem;
 }
 .mermaid-lightbox-source-beside .mermaid-lightbox-zoom {
-  inset-inline-end: 23rem;
+  inset-inline-end: 24rem;
 }
 
 .mermaid-lightbox-source-header {

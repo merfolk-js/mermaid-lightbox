@@ -174,7 +174,7 @@ Without a bundler:
 
 It works with or without `zoom`; to have both, pass both. Only `enhanceMermaid()` takes it, as an image or a table has no Mermaid source. It adds about 1.4 KB of JavaScript and 1.9 KB of CSS, gzipped.
 
-A `</>` button beside the close button shows and hides the source. Where the dialog's panel is at least 56rem wide, the source opens beside the diagram, which shrinks to fit the space that is left. On a narrower one, such as on a phone, it covers the diagram until you hide it. Every opening starts with the source hidden.
+A `</>` button beside the close button shows and hides the source. Where the dialog's panel is at least 56rem wide, the source opens beside the diagram, which shrinks to fit the space that is left. A diagram only gets so small, so if it would be cut off there, the source opens over it instead. On a narrower one, such as on a phone, it covers the diagram until you hide it. Every opening starts with the source hidden.
 
 The Copy button copies the source. Where the browser won't let it, as on a page without HTTPS, it selects the source instead and says which keys to press.
 

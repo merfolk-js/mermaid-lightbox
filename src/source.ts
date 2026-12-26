@@ -155,17 +155,34 @@ export function sourcePanel(options: SourcePanelOptions = {}): LightboxPanel {
       status.classList.add(HINT_CLASS);
     };
 
-    /** Put the source beside the content if there is room. Returns whether that changed the space. */
-    const layOut = () => {
-      const { classList } = dialog;
-      const rem = parseFloat(view.getComputedStyle(doc.documentElement).fontSize);
-      const beside = !section.hidden && panel.offsetWidth >= BESIDE_FROM * rem;
-      if (classList.contains(BESIDE_CLASS) === beside) return false;
-      classList.toggle(BESIDE_CLASS);
-      return true;
+    const inner = dialog.querySelector<HTMLElement>('.mermaid-lightbox-inner');
+    /** Whether the content is wider than its space, so that part of it is out of sight. */
+    const clipped = () => !!inner && inner.scrollWidth > inner.clientWidth + 1;
+    /** Put the source beside the content or over it, and fit the content to the space it has. */
+    const setBeside = (beside: boolean, fit = true) => {
+      if (dialog.classList.contains(BESIDE_CLASS) === beside) return;
+      dialog.classList.toggle(BESIDE_CLASS);
+      if (fit) refit();
     };
+    /**
+     * Put the source beside the content if there is room for both. Content only gets
+     * so small, so beside the source it can be cut off where on its own it was whole:
+     * then the source goes over it.
+     */
+    const layOut = (fit = true) => {
+      const rem = parseFloat(view.getComputedStyle(doc.documentElement).fontSize);
+      if (section.hidden || panel.offsetWidth < BESIDE_FROM * rem) return setBeside(false, fit);
+      setBeside(false);
+      const whole = !clipped();
+      setBeside(true);
+      if (whole && clipped()) setBeside(false);
+    };
+    // Fitting the content can change the panel's height, which would call this again
+    // and again: only another width is a reason to measure.
+    let width = -1;
     const refitIfMoved = () => {
-      if (layOut()) refit();
+      if (width === (width = panel.offsetWidth)) return;
+      layOut();
     };
     const observer = new ResizeObserver(refitIfMoved);
 
@@ -185,14 +202,15 @@ export function sourcePanel(options: SourcePanelOptions = {}): LightboxPanel {
     /** Back to closed, for an opening with this source. The core fits the content itself. */
     const reset = (source = '') => {
       setOpen(false);
-      layOut();
+      layOut(false);
       toggle.hidden = !source;
       code.textContent = source;
     };
 
     toggle.addEventListener('click', () => {
       setOpen(!!section.hidden);
-      refitIfMoved();
+      width = panel.offsetWidth;
+      layOut();
     });
     copyButton.addEventListener('click', () => void copy());
     // Another add-on's keys and zoom gestures would act on the content: keys pressed in

@@ -268,7 +268,8 @@ test("Copy keeps its shape under a page's rule for every button", async ({ page 
 });
 
 test('a resize while it is open changes the layout at 56rem', async ({ page }) => {
-  await openEnlarged(page, { zoom: true });
+  // Free to shrink, so that only the width of the panel decides.
+  await openEnlarged(page, { zoom: true, minScale: 0.1 });
   await toggle(page).click();
   const beside = async () => (await box(page, INNER)).right <= (await box(page, PANEL)).left;
   expect(await beside()).toBe(true);
@@ -282,6 +283,28 @@ test('a resize while it is open changes the layout at 56rem', async ({ page }) =
   await expect(page.locator(PILL)).toBeVisible();
   // Fitted to the space that is left.
   await expect.poll(async () => (await copyBox(page)).width).toBeLessThan(covered);
+});
+
+test('the source covers a diagram that would be cut off beside it', async ({ page }) => {
+  // At one size only, so that its width is known.
+  await openEnlarged(page, { minScale: 1, maxScale: 1 });
+  const natural = Math.ceil((await copyBox(page)).width);
+  const clipped = () => page.locator(INNER).evaluate((el) => el.scrollWidth > el.clientWidth + 1);
+  // The dialog's padding and the panel's take 80px. Whole on its own here, and too
+  // wide for what the source would leave, which is 400px less.
+  await page.setViewportSize({ width: Math.max(944, natural + 80 + 200), height: 720 });
+  expect(await clipped()).toBe(false);
+  await toggle(page).click();
+  await expect(dialog(page)).toHaveClass(/mermaid-lightbox-source-open/);
+  await expect(dialog(page)).not.toHaveClass(/mermaid-lightbox-source-beside/);
+  expect(await clipped()).toBe(false);
+  // With room for both it goes beside, and the diagram is whole there too.
+  await page.setViewportSize({ width: natural + 80 + 440, height: 720 });
+  await expect(dialog(page)).toHaveClass(/mermaid-lightbox-source-beside/);
+  expect(await clipped()).toBe(false);
+  // And back over it when the room goes.
+  await page.setViewportSize({ width: Math.max(944, natural + 80 + 200), height: 720 });
+  await expect(dialog(page)).not.toHaveClass(/mermaid-lightbox-source-beside/);
 });
 
 test('Tab goes from the buttons to Copy and the source', async ({ page }) => {

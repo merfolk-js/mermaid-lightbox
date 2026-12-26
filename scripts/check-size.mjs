@@ -10,8 +10,8 @@ const BUDGETS = {
   'zoom.js': 4400,
   'zoom.iife.js': 3950,
   'zoom.css': 2450,
-  'source.js': 1650,
-  'source.iife.js': 1550,
+  'source.js': 1750,
+  'source.iife.js': 1600,
   'source.css': 2100,
 };
 
