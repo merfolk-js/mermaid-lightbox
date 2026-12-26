@@ -14,6 +14,8 @@ const ENLARGE = '.mermaid-enlarge';
 const SOURCE = '.mermaid-source-toggle';
 const CLOSE = '.mermaid-lightbox-close';
 const BUTTONS = [ENLARGE, SOURCE, CLOSE];
+/** The buttons on the page, which are quiet until the pointer or the keyboard reaches them. */
+const ON_PAGE = [ENLARGE, SOURCE];
 
 test.beforeEach(async ({ page, mermaidMajor }) => {
   await openHarness(page, mermaidMajor);
@@ -28,10 +30,12 @@ async function setup(page: Page, options: Record<string, unknown> = {}, zoom = f
 
 const look = (page: Page, selector: string) =>
   page.locator(selector).evaluate((el) => {
-    const { backgroundColor, color, borderTopLeftRadius, width, height } = getComputedStyle(el);
+    const { backgroundColor, color, borderTopLeftRadius, width, height, opacity } =
+      getComputedStyle(el);
     return {
       background: backgroundColor,
       color,
+      opacity: Number(opacity),
       radius: parseFloat(borderTopLeftRadius),
       width: parseFloat(width),
       height: parseFloat(height),
@@ -70,26 +74,114 @@ const overflow = (page: Page, selector: string) =>
 const expectNoSidewaysScroll = async (page: Page) =>
   expect((await overflow(page, 'html')).across).toBe(0);
 
+const TRANSPARENT = 'rgba(0, 0, 0, 0)';
+/** The faint background of a button that is over what it belongs to, on a white page. */
+const BACKING = 'color(srgb 1 1 1 / 0.7)';
+const textColour = (page: Page) => page.evaluate(() => getComputedStyle(document.body).color);
+/** Move the pointer off everything, to the corner of the page. */
+const pointAway = (page: Page) => page.mouse.move(0, 0);
+
 for (const colorScheme of ['light', 'dark'] as const) {
-  test(`the buttons are round and look like the zoom pill in ${colorScheme} mode`, async ({
+  test(`the buttons are round, and look like the zoom pill when in use, in ${colorScheme} mode`, async ({
     page,
   }) => {
     await page.emulateMedia({ colorScheme });
     await page.addStyleTag({ content: ':root { color-scheme: light dark; }' });
     await setup(page, {}, true);
+    const { background, color } = await look(page, PILL);
+    // A tint of the page's background, with the icons in the text colour, and no shadow.
+    expect(color).toBe(await textColour(page));
+    expect(background).toMatch(/^(rgb\(|color\(srgb [\d. ]+\)$)/);
+    expect(background).not.toBe(color);
+    await expect(page.locator(PILL)).toHaveCSS('box-shadow', 'none');
+    const solid = { background, color, opacity: 1 };
+    const quiet = { background: TRANSPARENT, color: await textColour(page), opacity: 0.45 };
+    const expectLook = (selector: string, expected: Record<string, unknown>) =>
+      expect.poll(() => look(page, selector), selector).toMatchObject(expected);
+
+    await pointAway(page);
+    // A key first, so that focus() counts as the keyboard's.
+    await page.keyboard.press('Shift');
+    for (const selector of ON_PAGE) {
+      await expectLook(selector, { ...quiet, width: 32, height: 32 });
+      await expect(page.locator(selector)).toHaveCSS('box-shadow', 'none');
+      await page.locator(selector).hover();
+      await expectLook(selector, solid);
+      await pointAway(page);
+      await expectLook(selector, quiet);
+      await page.locator(selector).focus();
+      await expectLook(selector, solid);
+      await page.locator(selector).blur();
+      await expectLook(selector, quiet);
+    }
+    // The source button, for as long as the source shows.
+    await page.locator(SOURCE).click();
+    await page.locator(SOURCE).blur();
+    await pointAway(page);
+    await expectLook(ENLARGE, quiet);
+    await expectLook(SOURCE, solid);
+
     await page.locator(ENLARGE).click();
-    const pill = await look(page, PILL);
+    await expectLook(CLOSE, { ...solid, width: 40, height: 40 });
     for (const selector of BUTTONS) {
       const button = await look(page, selector);
-      expect(button.background, selector).toBe(pill.background);
-      expect(button.color, selector).toBe(pill.color);
       expect(button.radius, selector).toBeGreaterThanOrEqual(button.width / 2);
-      expect([button.width, button.height], selector).toEqual(
-        selector === CLOSE ? [40, 40] : [36, 36],
-      );
     }
   });
 }
+
+const opacityOf = (page: Page, selector: string) =>
+  expect.poll(async () => (await look(page, selector)).opacity, selector);
+
+for (const placement of ['wrap', 'inside'] as const) {
+  test(`the pointer over a diagram brings out its buttons: ${placement}`, async ({ page }) => {
+    await setup(page, { placement });
+    await pointAway(page);
+    for (const selector of ON_PAGE) await opacityOf(page, selector).toBe(0.45);
+    await page.locator('pre.mermaid > svg').hover();
+    for (const selector of ON_PAGE) {
+      await opacityOf(page, selector).toBe(0.75);
+      // Inside, the diagram's own background could hide an icon with nothing behind it.
+      expect((await look(page, selector)).background).toBe(
+        placement === 'wrap' ? TRANSPARENT : BACKING,
+      );
+    }
+    // A page that wants them stronger at rest doesn't see them fade.
+    await page.addStyleTag({ content: ':root { --mermaid-lightbox-rest-opacity: 0.9; }' });
+    for (const selector of ON_PAGE) await opacityOf(page, selector).toBe(0.9);
+    await pointAway(page);
+    for (const selector of ON_PAGE) await opacityOf(page, selector).toBe(0.9);
+  });
+}
+
+test('where nothing can hover, the buttons are a little stronger at rest', async ({
+  browser,
+  browserName,
+  baseURL,
+  mermaidMajor,
+}) => {
+  test.skip(browserName === 'firefox', 'Playwright has no mobile Firefox');
+  const context = await browser.newContext({ baseURL: baseURL!, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  await openHarness(page, mermaidMajor);
+  await setup(page);
+  expect(await page.evaluate(() => matchMedia('(hover: none)').matches)).toBe(true);
+  for (const selector of ON_PAGE) await opacityOf(page, selector).toBe(0.6);
+  await page.addStyleTag({ content: ':root { --mermaid-lightbox-rest-opacity: 0.3; }' });
+  for (const selector of ON_PAGE) await opacityOf(page, selector).toBe(0.3);
+  await context.close();
+});
+
+test('the buttons change at once with reduced motion', async ({ page }) => {
+  await setup(page);
+  const durations = () =>
+    page.locator(ENLARGE).evaluate((el) => getComputedStyle(el).transitionDuration);
+  expect(await durations()).toMatch(/^0\.15s/);
+  // The icon with its background, or it would blink out against it.
+  await expect(page.locator(ENLARGE)).toHaveCSS('transition-property', /\bcolor, background-color/);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await durations()).toBe('0s');
+});
 
 for (const dir of ['ltr', 'rtl'] as const) {
   for (const placement of ['wrap', 'inside'] as const) {
@@ -145,6 +237,28 @@ const enhanceHtml = (page: Page, call: string, html: string, options: object = {
 const image = (width: number, alt: string) =>
   `<img width="${width}" height="80" alt="${alt}" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='600'/%3E">`;
 
+for (const [call, html, options] of [
+  ['enhanceImages', image(300, 'A cat'), {}],
+  [
+    'enhanceLightbox',
+    '<table aria-label="Prices" style="width: 300px; height: 80px"><tr><td>1</td></tr></table>',
+    { selector: 'table' },
+  ],
+] as const) {
+  test(`${call}() has the same quiet button`, async ({ page }) => {
+    await enhanceHtml(page, call, html, options);
+    await pointAway(page);
+    await opacityOf(page, ENLARGE).toBe(0.45);
+    // The content behind it could hide an icon with nothing behind it.
+    expect((await look(page, ENLARGE)).background).toBe(BACKING);
+    await page.locator('.mermaid-lightbox-item > :first-child').hover();
+    await opacityOf(page, ENLARGE).toBe(0.75);
+    await page.locator(ENLARGE).hover();
+    const { background } = await look(page, CLOSE);
+    await expect.poll(() => look(page, ENLARGE)).toMatchObject({ background, opacity: 1 });
+  });
+}
+
 test.describe('images and other elements name their button with `title`', () => {
   test.beforeEach(({ page }) => page.setViewportSize({ width: 390, height: 844 }));
 
@@ -162,7 +276,7 @@ test.describe('images and other elements name their button with `title`', () => 
       '<div id="box" style="overflow-x: auto"><table aria-label="Prices" style="width: 200px; height: 46px"><tr><td>1</td></tr></table></div>',
       { selector: 'table' },
     );
-    // The button itself is 44px down, so it fits.
+    // The button itself ends 40px down, so it fits.
     expect(await overflow(page, '#box')).toEqual({ across: 0, down: 0 });
     await expectTitle(page, ENLARGE, 'Enlarge: Prices');
     expect(await overflow(page, '#box')).toEqual({ across: 0, down: 0 });
@@ -249,7 +363,7 @@ test('keyboard focus shows a ring and the name', async ({ page }) => {
 test('opening and closing leaves no name showing, whichever button gets the focus', async ({
   page,
 }) => {
-  // Without a transition, a name that is to show does so at once.
+  // Without the fade, a name that is to show on focus does so at once.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await setup(page);
   await page.locator('pre.mermaid > svg').click();
@@ -262,10 +376,47 @@ test('opening and closing leaves no name showing, whichever button gets the focu
   await expect.poll(async () => (await chip(page, ENLARGE)).opacity).toBe(1);
 });
 
+for (const [how, target] of [
+  ['the diagram', 'pre.mermaid > svg'],
+  ['the button', ENLARGE],
+] as const) {
+  test(`the button is quiet again after a click on ${how} and on Close`, async ({ page }) => {
+    await setup(page);
+    await page.locator(target).click();
+    await page.locator(CLOSE).click();
+    await expect(page.locator(ENLARGE)).toBeFocused();
+    await pointAway(page);
+    await expect
+      .poll(() => look(page, ENLARGE))
+      .toMatchObject({ background: TRANSPARENT, opacity: 0.45 });
+    await expect(page.locator(ENLARGE)).toHaveCSS('outline-style', 'none');
+  });
+}
+
+for (const key of ['Escape', 'Enter']) {
+  test(`the button is solid, with its ring, after Enter opened the dialog and ${key} closed it`, async ({
+    page,
+  }) => {
+    await setup(page);
+    // A key first, so that focus() counts as the keyboard's.
+    await page.keyboard.press('Shift');
+    await page.locator(ENLARGE).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator(CLOSE)).toBeFocused();
+    const { background } = await look(page, CLOSE);
+    await page.keyboard.press(key);
+    await expect(page.locator(ENLARGE)).toBeFocused();
+    await expect.poll(() => look(page, ENLARGE)).toMatchObject({ background, opacity: 1 });
+    await expect(page.locator(ENLARGE)).toHaveCSS('outline-style', 'solid');
+  });
+}
+
 test('forced colours draw an edge around the buttons', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'only Chromium emulates forced colours in full');
   await page.emulateMedia({ forcedColors: 'active' });
   await setup(page);
+  await pointAway(page);
+  for (const selector of ON_PAGE) await opacityOf(page, selector).toBe(1);
   await page.locator(ENLARGE).click();
   for (const selector of BUTTONS) {
     await expect(page.locator(selector)).toHaveCSS('border-top-width', '1px');
@@ -282,13 +433,14 @@ test('a page can restyle every control from the root', async ({ page }) => {
     }`,
   });
   await setup(page, {}, true);
+  const restyled = { background: 'rgb(1, 2, 3)', color: 'rgb(4, 5, 6)', radius: 7 };
+  for (const selector of ON_PAGE) {
+    await page.locator(selector).hover();
+    await expect.poll(() => look(page, selector), selector).toMatchObject(restyled);
+  }
   await page.locator(ENLARGE).click();
-  for (const selector of [...BUTTONS, PILL]) {
-    expect(await look(page, selector), selector).toMatchObject({
-      background: 'rgb(1, 2, 3)',
-      color: 'rgb(4, 5, 6)',
-      radius: 7,
-    });
+  for (const selector of [CLOSE, PILL]) {
+    expect(await look(page, selector), selector).toMatchObject(restyled);
   }
 });
 

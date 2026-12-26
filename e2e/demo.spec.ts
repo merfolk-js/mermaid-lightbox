@@ -80,6 +80,18 @@ for (const { path } of PAGES) {
   });
 }
 
+// So do the source files.
+for (const { path } of PAGES) {
+  test(`${path} shows the source of an enlarged diagram`, async ({ page, mermaidMajor }) => {
+    await page.goto(`${path}?mermaid=${mermaidMajor}`);
+    await page.getByRole('button', { name: 'Enlarge flowchart' }).first().click();
+    await dialog(page).getByRole('button', { name: 'Show source' }).click();
+    const source = dialog(page).getByRole('region', { name: 'Mermaid source' });
+    await expect(source.locator('code')).toHaveText(/^flowchart /);
+    await expect(source).toBeVisible();
+  });
+}
+
 test('the demo page zooms the text of its table', async ({ page, mermaidMajor }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(`/demo/?mermaid=${mermaidMajor}`);

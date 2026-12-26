@@ -30,6 +30,7 @@
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link rel="stylesheet" href="../dist/style.css" />
     <link rel="stylesheet" href="../dist/zoom.css" />
+    <link rel="stylesheet" href="../dist/source.css" />
     <link rel="stylesheet" href="demo.css" />
     <script>
       // A stored choice of light or dark, before the first paint (color-mode.js stores it).
@@ -61,7 +62,7 @@
       diagram to open it in a dialog; press Escape, click outside the panel or use the close button
       to close it. In the dialog you can zoom with the buttons at the bottom, a pinch or a
       double-click, and drag to move around. The button beside Enlarge shows the diagram's Mermaid
-      source.
+      source, and so does the one beside the close button in the dialog.
     </p>
     <p>
       <a href="vue.html">The same in Vue</a>, where the diagrams re-render and the library runs with
@@ -190,6 +191,7 @@ pie title Page weight
       import mermaid from 'mermaid';
       import { enhanceImages, enhanceLightbox, enhanceMermaid } from '../dist/mermaid-lightbox.js';
       import { zoom } from '../dist/zoom.js';
+      import { sourcePanel } from '../dist/source.js';
       import { addColorToggle, isDark } from './color-mode.js';
       import { runMermaid } from './load-error.js';
 
@@ -197,7 +199,7 @@ pie title Page weight
       mermaid.initialize({ startOnLoad: false, theme: isDark() ? 'dark' : 'default' });
 
       // Before `run()`, so the library reads each diagram's source before Mermaid draws over it.
-      enhanceMermaid({ selector: 'pre.mermaid', zoom: zoom() });
+      enhanceMermaid({ selector: 'pre.mermaid', zoom: zoom(), sourcePanel: sourcePanel() });
       enhanceImages({ selector: '.demo-image', zoom: zoom() });
       enhanceLightbox({ selector: '.demo-table', zoom: zoom() });
 

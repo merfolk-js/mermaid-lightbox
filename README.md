@@ -8,7 +8,8 @@ An Enlarge button and a modal dialog for [Mermaid](https://mermaid.js.org/) diag
 - **The source, one click away.** A second button shows the Mermaid source under the diagram, for pages that teach as well as show.
 - **Images and anything else, if you want them.** `enhanceImages()` gives photos and screenshots the same button and dialog, and `enhanceLightbox()` does it for any element you select, such as wide tables. Both are off unless you call them.
 - **Zoom, if you want it.** `zoom()` adds pinch, drag, double-click and three buttons to the enlarged view. A page that doesn't import it downloads none of it. See [Zoom](#zoom).
-- **Small.** About 5.4 KB of JavaScript and 3.6 KB of CSS, gzipped, with everything but zoom; a bundler drops `enhanceImages()` and `enhanceLightbox()` if you don’t import them. Zoom adds about 3.8 KB of JavaScript and 2.3 KB of CSS. No dependencies.
+- **The source in the enlarged view, if you want it.** `sourcePanel()` shows it beside the diagram, with a Copy button. It is an add-on like zoom. See [Source in the enlarged view](#source-in-the-enlarged-view).
+- **Small.** About 5.6 KB of JavaScript and 4.4 KB of CSS, gzipped, with everything but the two add-ons; a bundler drops `enhanceImages()` and `enhanceLightbox()` if you don’t import them. Zoom adds about 3.8 KB of JavaScript and 2.4 KB of CSS, and the source panel 1.4 KB and 1.9 KB. No dependencies.
 
 **[Try the demo](https://merfolk-mermaid-lightbox.jasonworden.com/)** or read [the post that introduces it](https://jasonworden.com/blog/introducing-mermaid-lightbox/).
 
@@ -53,22 +54,23 @@ Call `enhanceMermaid()` once, before or after Mermaid runs. It watches the page,
 
 ## Options
 
-| Option               | Default      | What it does                                                                                                                                                                                                             |
-| -------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `selector`           | `'.mermaid'` | Selects the elements Mermaid draws diagrams into.                                                                                                                                                                        |
-| `root`               | `document`   | Where to look for diagrams.                                                                                                                                                                                              |
-| `placement`          | `'wrap'`     | `'wrap'` puts the diagram and its button in a new `.mermaid-figure`. `'inside'` adds the button to the diagram's own element.                                                                                            |
-| `closeOn`            | `[]`         | Names of events on `document` that close the dialog, such as your theme toggle's event.                                                                                                                                  |
-| `openOnDiagramClick` | `true`       | Clicking the diagram opens the dialog too, except on a link inside it.                                                                                                                                                   |
-| `observe`            | `true`       | Watch the page with a `MutationObserver`. With `false`, call `refresh()` yourself.                                                                                                                                       |
-| `minScale`           | `0.75`       | Smallest scale a diagram is shown at. Below it the diagram scrolls.                                                                                                                                                      |
-| `maxScale`           | `2`          | Largest scale a diagram is shown at.                                                                                                                                                                                     |
-| `source`             | `true`       | Give each diagram a button that shows its Mermaid source. See [Source](#source).                                                                                                                                         |
-| `labels`             | `{}`         | Extra diagram names, keyed by the SVG's `aria-roledescription`.                                                                                                                                                          |
-| `text`               | English      | `enlarge(label)`, `enlarged(label)`, `close` and `source(label)`: the accessible names, for translation.                                                                                                                 |
-| `tooltips`           | `true`       | Show the names of the Enlarge, source and close buttons in small chips on hover and keyboard focus. `false` uses the browser's own tooltips, from `title`. The zoom buttons have their own option, `zoom({ tooltips })`. |
-| `icons`              | none         | SVG markup for the `enlarge`, `source` and `close` icons, in place of the library's. See [Your own icons](#your-own-icons).                                                                                              |
-| `zoom`               | off          | `zoom()` from the `/zoom` entry, to zoom in the dialog. See [Zoom](#zoom).                                                                                                                                               |
+| Option               | Default      | What it does                                                                                                                                                                                                                |
+| -------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `selector`           | `'.mermaid'` | Selects the elements Mermaid draws diagrams into.                                                                                                                                                                           |
+| `root`               | `document`   | Where to look for diagrams.                                                                                                                                                                                                 |
+| `placement`          | `'wrap'`     | `'wrap'` puts the diagram and its button in a new `.mermaid-figure`. `'inside'` adds the button to the diagram's own element.                                                                                               |
+| `closeOn`            | `[]`         | Names of events on `document` that close the dialog, such as your theme toggle's event.                                                                                                                                     |
+| `openOnDiagramClick` | `true`       | Clicking the diagram opens the dialog too, except on a link inside it.                                                                                                                                                      |
+| `observe`            | `true`       | Watch the page with a `MutationObserver`. With `false`, call `refresh()` yourself.                                                                                                                                          |
+| `minScale`           | `0.75`       | Smallest scale a diagram is shown at. Below it the diagram scrolls.                                                                                                                                                         |
+| `maxScale`           | `2`          | Largest scale a diagram is shown at.                                                                                                                                                                                        |
+| `source`             | `true`       | Give each diagram a button that shows its Mermaid source. See [Source](#source).                                                                                                                                            |
+| `labels`             | `{}`         | Extra diagram names, keyed by the SVG's `aria-roledescription`.                                                                                                                                                             |
+| `text`               | English      | `enlarge(label)`, `enlarged(label)`, `close` and `source(label)`: the accessible names, for translation.                                                                                                                    |
+| `tooltips`           | `true`       | Show the names of the Enlarge, source and close buttons in small chips on hover and keyboard focus. `false` uses the browser's own tooltips, from `title`. The add-ons have their own option, such as `zoom({ tooltips })`. |
+| `icons`              | none         | SVG markup for the `enlarge`, `source` and `close` icons, in place of the library's. See [Your own icons](#your-own-icons).                                                                                                 |
+| `zoom`               | off          | `zoom()` from the `/zoom` entry, to zoom in the dialog. See [Zoom](#zoom).                                                                                                                                                  |
+| `sourcePanel`        | off          | `sourcePanel()` from the `/source` entry, to show the source in the dialog. See [Source in the enlarged view](#source-in-the-enlarged-view).                                                                                |
 
 `enhanceMermaid()` returns `{ dialog, refresh(), open(diagram), close(), destroy() }`. `destroy()` removes everything the call added.
 
@@ -144,6 +146,62 @@ There are no instructions on screen. Edges with more beyond them fade out, excep
 | `fit`      | `'Fit to view'`                 | The fit button.                                                                     |
 | `level`    | ``(percent) => `${percent}%` `` | What a screen reader hears after a zoom: the scale as a percentage of natural size. |
 
+## Source in the enlarged view
+
+The enlarged view can show the diagram's Mermaid source next to it. Like zoom, this is a separate entry point, and it is off unless you import it and pass it in:
+
+```js
+import { enhanceMermaid } from "@merfolk-js/mermaid-lightbox";
+import { sourcePanel } from "@merfolk-js/mermaid-lightbox/source";
+import "@merfolk-js/mermaid-lightbox/style.css";
+import "@merfolk-js/mermaid-lightbox/source.css";
+
+enhanceMermaid({ sourcePanel: sourcePanel() });
+```
+
+Without a bundler:
+
+```html
+<link rel="stylesheet" href="mermaid-lightbox/dist/style.css" />
+<link rel="stylesheet" href="mermaid-lightbox/dist/source.css" />
+<script src="mermaid/dist/mermaid.min.js"></script>
+<script src="mermaid-lightbox/dist/mermaid-lightbox.iife.js"></script>
+<script src="mermaid-lightbox/dist/source.iife.js"></script>
+<script>
+  MermaidLightbox.enhanceMermaid({ sourcePanel: MermaidLightboxSource.sourcePanel() });
+</script>
+```
+
+It works with or without `zoom`; to have both, pass both. Only `enhanceMermaid()` takes it, as an image or a table has no Mermaid source. It adds about 1.4 KB of JavaScript and 1.9 KB of CSS, gzipped.
+
+A `</>` button beside the close button shows and hides the source. Where the dialog's panel is at least 56rem wide, the source opens beside the diagram, which shrinks to fit the space that is left. A diagram only gets so small, so if it would be cut off there, the source opens over it instead. On a narrower one, such as on a phone, it covers the diagram until you hide it. Every opening starts with the source hidden.
+
+The Copy button copies the source. Where the browser won't let it, as on a page without HTTPS, it selects the source instead and says which keys to press.
+
+The source is the same text as the [source button](#source) on the page shows, found in the same way, and a diagram whose source isn't known gets no button here either. If the page has [its own source block](#your-own-source-block), this panel still shows plain text: the source the library read or the page named, or else the text of that block, or of the first `<pre>` in it. The two buttons turn off separately:
+
+| Setting                                                         | On the page | In the enlarged view |
+| --------------------------------------------------------------- | ----------- | -------------------- |
+| `enhanceMermaid({ source: false, sourcePanel: sourcePanel() })` | Off         | On                   |
+| `data-mermaid-source="off"` on a diagram or anything around it  | Off         | Off                  |
+
+`sourcePanel()` takes three options:
+
+| Option     | Default | What it does                                                                                                              |
+| ---------- | ------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `tooltips` | `true`  | Show the button's name in a small chip on hover and keyboard focus. `false` uses the browser's own tooltip, from `title`. |
+| `icons`    | none    | SVG markup for the `source` icon, in place of the library's. See [Your own icons](#your-own-icons).                       |
+| `text`     | English | The names and messages, for translation, below.                                                                           |
+
+| `text` key | Default                                | What it is                                                                            |
+| ---------- | -------------------------------------- | ------------------------------------------------------------------------------------- |
+| `show`     | `'Show source'`                        | The button's name while the source is hidden.                                         |
+| `hide`     | `'Hide source'`                        | The button's name while the source shows.                                             |
+| `label`    | `'Mermaid source'`                     | The panel's heading and accessible name.                                              |
+| `copy`     | `'Copy'`                               | The copy button.                                                                      |
+| `copied`   | `'Copied'`                             | What the copy button says for a moment once it has copied, and a screen reader hears. |
+| `copyHint` | ``(keys) => `Press ${keys} to copy` `` | Shown when the browser won't copy. `keys` is Ctrl+C, or ⌘C on Apple devices.          |
+
 ## How it works
 
 ```mermaid
@@ -171,6 +229,8 @@ Beside Enlarge, each diagram has a `</>` button that shows its Mermaid source un
 | Everywhere  | `enhanceMermaid({ source: false })`                                      |
 | One page    | `<body data-mermaid-source="off">`, or the same on any element around it |
 | One diagram | `<pre class="mermaid" data-mermaid-source="off">`                        |
+
+The attribute also hides the source in the [enlarged view](#source-in-the-enlarged-view), if you turned that on; `source: false` doesn't.
 
 The nearest attribute wins, and `data-mermaid-source="on"` turns the button back on inside something that turned it off, or under `source: false`. The attribute is read when a diagram is drawn; after changing it later, call `refresh()`.
 
@@ -306,31 +366,32 @@ Three packages do something similar, each for one docs framework. As of December
 | [docsify-mermaid-zoom](https://www.npmjs.com/package/docsify-mermaid-zoom) 3.0.0                             | None: pan and zoom in place, with d3.                                            | None. Its two buttons are icons with no accessible name.                                                                   |
 | [docusaurus-plugin-mermaid-pan-zoom](https://www.npmjs.com/package/docusaurus-plugin-mermaid-pan-zoom) 1.7.0 | A plain `cloneNode(true)`, so every ID in the diagram is duplicated in the page. | A `<div>` overlay with no dialog role; focus isn't moved into it or returned. Escape closes, and its buttons are labelled. |
 
-The Docusaurus plugin also offers what this library doesn't: copying the source to the clipboard. Pan and zoom are here too, if you [turn them on](#zoom).
+The Docusaurus plugin also copies the source to the clipboard. That is here too, if you [turn it on](#source-in-the-enlarged-view), and so are [pan and zoom](#zoom).
 
 ## Styling
 
-The Enlarge, source and close buttons are round, in the page's text colour with icons in its background colour, so they are dark on a light page and light on a dark one. The [zoom](#zoom) buttons match them. Hovering over a button, or reaching it with the keyboard, shows its name in a small chip, except on the Enlarge button of an image or another element, which has a `title`.
+On the page, the Enlarge and source buttons are faint icons in the text colour, so they don't draw the eye from the diagram. They get stronger while the pointer is over the diagram, image or element, and start a little stronger on a touch screen. When the pointer or the keyboard reaches one, or while the source shows, it is a round button in a tint of the background colour, 14% of the way to the text colour, with its icon in the text colour: light grey on a light page, dark grey on a dark one. The round buttons in the enlarged view always look like that, the [zoom](#zoom) buttons included. With `placement: 'inside'`, and on images and other elements, the faint icons have a faint background too, as they are over the diagram's own background or the content. Hovering over a button, or reaching it with the keyboard, shows its name in a small chip, except on the Enlarge button of an image or another element, which has a `title`.
 
 Set these custom properties on `:root` or any ancestor. The defaults are system colours, which follow the page's `color-scheme`.
 
-| Property                            | Styles                                            |
-| ----------------------------------- | ------------------------------------------------- |
-| `--mermaid-lightbox-bg`             | Panel background, and the buttons' icons          |
-| `--mermaid-lightbox-text`           | Text colour, and the buttons' background          |
-| `--mermaid-lightbox-control-bg`     | Background colour of every button, on its own     |
-| `--mermaid-lightbox-control-text`   | Icon colour of every button, on its own           |
-| `--mermaid-lightbox-control-radius` | Corner radius of every button, `999px` by default |
-| `--mermaid-lightbox-tip-bg`         | Background of the chips with the buttons' names   |
-| `--mermaid-lightbox-tip-text`       | Text colour of the chips                          |
-| `--mermaid-lightbox-tip-gap`        | Space between a button and its chip               |
-| `--mermaid-lightbox-border`         | Border of the source block                        |
-| `--mermaid-lightbox-backdrop`       | Colour behind the panel                           |
-| `--mermaid-lightbox-radius`         | Corner radius of the panel                        |
-| `--mermaid-lightbox-gutter`         | Space above and below each diagram                |
-| `--mermaid-lightbox-source-gap`     | Space between a diagram and its source            |
+| Property                            | Styles                                                                                        |
+| ----------------------------------- | --------------------------------------------------------------------------------------------- |
+| `--mermaid-lightbox-bg`             | Panel background; the buttons' background is a tint of it                                     |
+| `--mermaid-lightbox-text`           | Text colour, and the buttons' icons                                                           |
+| `--mermaid-lightbox-control-bg`     | Background colour of the round buttons, on its own. The buttons on the page ignore it at rest |
+| `--mermaid-lightbox-control-text`   | Icon colour of the round buttons, on its own. The buttons on the page ignore it at rest       |
+| `--mermaid-lightbox-control-radius` | Corner radius of every button, `999px` by default                                             |
+| `--mermaid-lightbox-rest-opacity`   | Opacity of the buttons on the page at rest, `0.45` by default, or `0.6` on a touch screen     |
+| `--mermaid-lightbox-tip-bg`         | Background of the chips with the buttons' names                                               |
+| `--mermaid-lightbox-tip-text`       | Text colour of the chips                                                                      |
+| `--mermaid-lightbox-tip-gap`        | Space between a button and its chip                                                           |
+| `--mermaid-lightbox-border`         | Border of the source block and panel                                                          |
+| `--mermaid-lightbox-backdrop`       | Colour behind the panel                                                                       |
+| `--mermaid-lightbox-radius`         | Corner radius of the panel                                                                    |
+| `--mermaid-lightbox-gutter`         | Space above and below each diagram                                                            |
+| `--mermaid-lightbox-source-gap`     | Space between a diagram and its source                                                        |
 
-`--mermaid-lightbox-bg` must be an opaque colour, not `transparent` or a gradient: the buttons' icons are drawn in it. To restyle the buttons, set the `--mermaid-lightbox-control-*` properties rather than a `background` on `.mermaid-enlarge`, which leaves the icon's colour as it was.
+`--mermaid-lightbox-bg` must be an opaque colour, not `transparent` or a gradient: the buttons' background is mixed from it. To restyle the buttons, set the `--mermaid-lightbox-control-*` properties rather than a `background` on `.mermaid-enlarge`, which leaves the icon's colour as it was.
 
 They're plain CSS: set them in your own stylesheet, with no option to pass. For example:
 
@@ -352,21 +413,21 @@ The source opens 1.5rem below the diagram; `--mermaid-lightbox-source-gap` chang
 
 The copy in the dialog keeps the colours Mermaid drew it with. If your theme toggle redraws diagrams, pass its event in `closeOn`.
 
-`zoom.css` uses the same properties, so the three `--mermaid-lightbox-control-*` ones restyle the zoom pill along with the other buttons.
+`zoom.css` and `source.css` use the same properties, so the three `--mermaid-lightbox-control-*` ones restyle the add-ons' buttons along with the others.
 
 ### Your own icons
 
 To change the shape of an icon, set its property to an image:
 
-| Property                           | Icon of                        |
-| ---------------------------------- | ------------------------------ |
-| `--mermaid-lightbox-icon-enlarge`  | The Enlarge buttons            |
-| `--mermaid-lightbox-icon-source`   | The source buttons             |
-| `--mermaid-lightbox-icon-close`    | The dialog's close button      |
-| `--mermaid-lightbox-icon-zoom-in`  | The zoom in button             |
-| `--mermaid-lightbox-icon-zoom-out` | The zoom out button            |
-| `--mermaid-lightbox-icon-fit`      | The fit button                 |
-| `--mermaid-lightbox-icon-size`     | Width and height of every icon |
+| Property                           | Icon of                                           |
+| ---------------------------------- | ------------------------------------------------- |
+| `--mermaid-lightbox-icon-enlarge`  | The Enlarge buttons                               |
+| `--mermaid-lightbox-icon-source`   | The source buttons, on the page and in the dialog |
+| `--mermaid-lightbox-icon-close`    | The dialog's close button                         |
+| `--mermaid-lightbox-icon-zoom-in`  | The zoom in button                                |
+| `--mermaid-lightbox-icon-zoom-out` | The zoom out button                               |
+| `--mermaid-lightbox-icon-fit`      | The fit button                                    |
+| `--mermaid-lightbox-icon-size`     | Width and height of every icon                    |
 
 ```css
 :root {
@@ -391,7 +452,7 @@ enhanceMermaid({
 });
 ```
 
-`enhanceMermaid()` takes `enlarge`, `source` and `close`, `enhanceImages()` and `enhanceLightbox()` take `enlarge` and `close`, and `zoom()` takes `zoomIn`, `zoomOut` and `fit`. An icon that is missing or an empty string stays the library's. The SVG needs a `viewBox` to scale to the icon's size, and `currentColor` in it is the colour of the other icons. The same markup goes into every button of its kind, so leave out `id`s, or use ones that no other icon has.
+`enhanceMermaid()` takes `enlarge`, `source` and `close`, `enhanceImages()` and `enhanceLightbox()` take `enlarge` and `close`, `zoom()` takes `zoomIn`, `zoomOut` and `fit`, and `sourcePanel()` takes `source`. An icon that is missing or an empty string stays the library's. The SVG needs a `viewBox` to scale to the icon's size, and `currentColor` in it is the colour of the other icons. Leave `id`s out of the markup: the same markup goes into that button on every diagram, so an `id` in it would be on the page more than once.
 
 **The markup goes into the page as it is, so it must be markup you trust, never user input.** Assistive technology skips it: the buttons keep their names, from `text`. A button that [came with the page](#markup-you-already-have) keeps the contents you gave it.
 

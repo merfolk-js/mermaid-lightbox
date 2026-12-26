@@ -1,6 +1,6 @@
 import { cloneForLightbox } from './clone';
 import { diagramLabel } from './labels';
-import { type LightboxZoom, createLightbox } from './lightbox';
+import { type LightboxPanel, type LightboxZoom, createLightbox } from './lightbox';
 import {
   ICON_CLASS,
   type LightboxIcons,
@@ -91,7 +91,7 @@ export interface EnhanceOptions {
   /**
    * Show the names of the buttons in small chips on hover and keyboard focus.
    * `false` uses the browser's own tooltips, from `title`.
-   * `zoom()` has its own option for its buttons.
+   * `zoom()` and `sourcePanel()` have their own option.
    * @default true
    */
   tooltips?: boolean;
@@ -99,12 +99,18 @@ export interface EnhanceOptions {
    * SVG markup to use for the buttons' icons, in place of the
    * library's own. It goes into the page as it is, so it must be markup you
    * trust, never user input. An icon that is missing or empty stays as it was.
-   * A button that came with the page keeps its own. `zoom()` has its own
-   * option for its buttons.
+   * A button that came with the page keeps its own. `zoom()` and
+   * `sourcePanel()` have their own option.
    */
   icons?: EnhanceIcons;
   /** Lets the dialog zoom: `zoom()` from the `/zoom` entry. */
   zoom?: LightboxZoom;
+  /**
+   * Lets the dialog show a diagram's source: `sourcePanel()` from the `/source`
+   * entry. `source: false` doesn't turn it off, so a page can have the source
+   * only there; `data-mermaid-source="off"` does.
+   */
+  sourcePanel?: LightboxPanel;
 }
 
 export interface LightboxHandle {
@@ -172,10 +178,19 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
     tooltips = true,
     icons = {},
     zoom,
+    sourcePanel,
   } = options;
   const text = { ...DEFAULT_TEXT, ...options.text };
   const doc = root.nodeType === Node.DOCUMENT_NODE ? (root as Document) : root.ownerDocument!;
-  const lightbox = createLightbox(doc, closeOn, text.close, tooltips, icons.close, zoom);
+  const lightbox = createLightbox(
+    doc,
+    closeOn,
+    text.close,
+    tooltips,
+    icons.close,
+    zoom,
+    sourcePanel,
+  );
 
   /**
    * The first SVG in a diagram's element, finished or not. With `placement:
@@ -216,24 +231,21 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
   const sources = new WeakMap<Element, string>();
   const capture = (diagram: Element) => {
     if (drawingIn(diagram)) return;
-    // Not the text of a button beside the source, such as its icon's <title>.
-    const nodes = [...diagram.childNodes].filter((node) => node.nodeName !== 'BUTTON');
+    // Not a comment, whose `textContent` is its text, nor a button beside the source, whose
+    // icon can have a <title>.
+    const nodes = [...diagram.childNodes].filter(
+      (node) => !/^(BUTTON|#comment)$/.test(node.nodeName),
+    );
     const code = dedent(nodes.map((node) => node.textContent).join(''));
     if (code) sources.set(diagram, code);
   };
   /** Each diagram's source panel. It outlives a redraw, so it stays open through one. */
   const panels = new WeakMap<Element, HTMLElement>();
 
-  /** Whether a diagram is to have a source button: the nearest attribute, or the option. */
-  const sourceWanted = (diagram: Element) => {
+  /** Whether a diagram's source is to be shown: the nearest attribute, or `otherwise`. */
+  const sourceWanted = (diagram: Element, otherwise: boolean) => {
     const scope = diagram.closest(`[${SOURCE_ATTR}]`);
-    return scope ? !/^(off|false)$/.test(scope.getAttribute(SOURCE_ATTR)!) : source;
-  };
-
-  /** A diagram's source as text, if the page names it or the library read it. */
-  const sourceOf = (diagram: Element) => {
-    const given = diagram.getAttribute(SOURCE_TEXT_ATTR);
-    return given === null ? sources.get(diagram) : dedent(given);
+    return scope ? !/^(off|false)$/.test(scope.getAttribute(SOURCE_ATTR)!) : otherwise;
   };
 
   /**
@@ -247,6 +259,20 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
       buttonOf(figure, SOURCE_CLASS) ??
       (next?.matches(`.${SOURCE_CLASS}:not([${CREATED}])`) ? (next as HTMLElement) : null)
     );
+  };
+
+  /**
+   * A diagram's source as text: what the page names, what the library read, or
+   * else the text of the page's own block. Of that, only the `<pre>` if it has
+   * one, as a highlighter can put a language name or a button beside the code.
+   */
+  const sourceOf = (diagram: Element) => {
+    const named = diagram.getAttribute(SOURCE_TEXT_ATTR);
+    if (named !== null) return dedent(named);
+    const figure = figureOf(diagram);
+    const block = figure && givenPanel(figure);
+    const code = (block?.querySelector('pre') ?? block)?.textContent;
+    return sources.get(diagram) ?? (code ? dedent(code) : undefined);
   };
 
   const createFigure = (diagram: Element): Element => {
@@ -289,7 +315,7 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
       panel = given;
       panels.set(diagram, panel);
     }
-    if (!sourceWanted(diagram) || !(given || code)) {
+    if (!sourceWanted(diagram, source) || !(given || code)) {
       toggle?.remove();
       if (!given) panel?.remove();
       else if (!given.hidden) given.hidden = true;
@@ -378,6 +404,7 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
         node: cloneForLightbox(svg!),
         natural,
         limits: { min: minScale, max: maxScale },
+        source: sourceWanted(diagram, true) ? sourceOf(diagram) : undefined,
         name: text.enlarged(label),
         close: text.close,
       },

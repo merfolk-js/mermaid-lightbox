@@ -31,6 +31,8 @@ const COPIES = [
   ['dist/style.css', 'dist/style.css'],
   ['dist/zoom.js', 'dist/zoom.js'],
   ['dist/zoom.css', 'dist/zoom.css'],
+  ['dist/source.js', 'dist/source.js'],
+  ['dist/source.css', 'dist/source.css'],
   [
     'node_modules/vue/dist/vue.esm-browser.prod.js',
     'node_modules/vue/dist/vue.esm-browser.prod.js',

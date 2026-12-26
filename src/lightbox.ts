@@ -8,6 +8,8 @@ export interface LightboxShown {
   /** Its size at a scale of 1. */
   natural: Size;
   limits: ScaleLimits;
+  /** A diagram's Mermaid source, if it is known and the page doesn't hide it. */
+  source?: string | undefined;
 }
 
 /**
@@ -18,6 +20,17 @@ export interface LightboxShown {
 export type LightboxZoom = (
   dialog: HTMLDialogElement,
 ) => (shown: LightboxShown, available: Size, scale: number) => number;
+
+/**
+ * An add-on that puts a panel beside the content, such as `sourcePanel()` from
+ * the `/source` entry. Called once with the dialog, and with a function that
+ * fits the content again, for when the add-on has changed the space around it.
+ * Returns a function the dialog calls just before each opening.
+ */
+export type LightboxPanel = (
+  dialog: HTMLDialogElement,
+  refit: () => void,
+) => (shown: LightboxShown) => void;
 
 /** What the dialog shows, and how to name and size it. */
 interface LightboxContent extends LightboxShown {
@@ -60,6 +73,7 @@ export function createLightbox(
   tooltips: boolean,
   closeIcon?: string,
   zoom?: LightboxZoom,
+  sourcePanel?: LightboxPanel,
 ): Lightbox {
   const dialog = doc.createElement('dialog');
   dialog.className = 'mermaid-lightbox';
@@ -75,13 +89,15 @@ export function createLightbox(
   panel.append(closeButton, inner);
   dialog.append(panel);
   doc.body.append(dialog);
-  // An add-on relies on the `mermaid-lightbox-panel` and `mermaid-lightbox-inner` class
-  // names, and on a new `shown` object for each opening, by which it tells them apart.
+  // An add-on relies on the `mermaid-lightbox-panel`, `-inner` and `-close` class names,
+  // and on a new `shown` object for each opening, by which it tells them apart.
   const zoomed = zoom?.(dialog);
 
   // The control that opened the dialog; focus returns to it on close.
   let opener: HTMLElement | null = null;
   let shown: LightboxContent | null = null;
+  // Whether a click of the pointer closed it. A key's click has a `detail` of 0.
+  let byPointer = false;
 
   /**
    * Size the content to fill the space the dialog allows, within its scale
@@ -110,6 +126,8 @@ export function createLightbox(
     node.style.maxWidth = 'none';
   };
 
+  const prepare = sourcePanel?.(dialog, size);
+
   const close = () => {
     if (dialog.open) dialog.close();
   };
@@ -124,14 +142,23 @@ export function createLightbox(
     opener = null;
     if (!returnTarget) return;
     quietTip(returnTarget);
-    returnTarget.focus();
+    // A browser can take this focus for the keyboard's, and would leave the button
+    // filled until the reader clicks elsewhere.
+    // The browser may already have put the focus back itself, as the keyboard's:
+    // focusing a focused element changes nothing, so let go of it first.
+    if (byPointer) returnTarget.blur();
+    returnTarget.focus(byPointer ? { focusVisible: false } : undefined);
   });
 
-  closeButton.addEventListener('click', close);
+  const closeByClick = (event: MouseEvent) => {
+    byPointer = event.detail > 0;
+    close();
+  };
+  closeButton.addEventListener('click', closeByClick);
 
   // A click on the dialog itself is a click on the backdrop around the panel.
   dialog.addEventListener('click', (event) => {
-    if (event.target === dialog) close();
+    if (event.target === dialog) closeByClick(event);
   });
 
   const onResize = () => {
@@ -146,11 +173,13 @@ export function createLightbox(
     open(content, from) {
       if (dialog.open) return;
       opener = from;
+      byPointer = false;
       shown = content;
       inner.replaceChildren(content.node);
       dialog.setAttribute('aria-label', content.name);
       nameButton(closeButton, content.close, tooltips);
       quietTip(closeButton);
+      prepare?.(content);
       dialog.showModal();
       size();
       inner.scrollTo?.(0, 0);

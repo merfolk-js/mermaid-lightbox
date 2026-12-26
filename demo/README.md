@@ -8,6 +8,8 @@ Two pages that show the library working. Both are hosted at
 | [index.html](index.html) | [merfolk-mermaid-lightbox.jasonworden.com](https://merfolk-mermaid-lightbox.jasonworden.com/)                  | Four diagrams on a static page, with the default `placement: 'wrap'`                                                      |
 | [vue.html](vue.html)     | [merfolk-mermaid-lightbox.jasonworden.com/vue.html](https://merfolk-mermaid-lightbox.jasonworden.com/vue.html) | A Vue app that re-renders its diagrams in several ways, with `placement: 'inside'`; each keeps one working Enlarge button |
 
+Both turn on the two add-ons for the enlarged view: zoom, and the diagram's source.
+
 Each header has a light and dark toggle. It follows the system until pressed, then keeps the
 choice in `localStorage` and reloads, because Mermaid draws with its theme once (`color-mode.js`).
 

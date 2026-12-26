@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   type EnhanceOptions,
   type LightboxHandle,
+  type LightboxPanel,
   type LightboxZoom,
   enhanceMermaid,
 } from '../src/index';
@@ -598,6 +599,34 @@ describe('enhanceMermaid: the source button', () => {
     expect(panel().textContent).toBe(CODE);
   });
 
+  it.each(['wrap', 'inside'] as const)(
+    "leaves a comment beside the source out of it, with placement '%s'",
+    (placement) => {
+      setup('<pre class="mermaid"><!-- prettier-ignore -->flowchart LR\n  A<!----></pre>', {
+        placement,
+      });
+      render($('pre.mermaid'));
+      handle!.refresh();
+      expect($('.mermaid-source').textContent).toBe('flowchart LR\n  A');
+    },
+  );
+
+  it.each(['wrap', 'inside'] as const)(
+    "keeps the source when only a comment is left in the diagram, with placement '%s'",
+    (placement) => {
+      setup('<pre class="mermaid">flowchart LR\n  A</pre>', { placement, observe: false });
+      const pre = $('pre.mermaid');
+      render(pre);
+      handle!.refresh();
+      // What a framework leaves in place of an element it has taken out.
+      pre.querySelector(':scope > svg')!.replaceWith(document.createComment('v-if'));
+      handle!.refresh();
+      render(pre);
+      handle!.refresh();
+      expect($('.mermaid-source').textContent).toBe('flowchart LR\n  A');
+    },
+  );
+
   it('adds none with source: false', () => {
     setupDrawn({ source: false });
     expect($$('.mermaid-enlarge')).toHaveLength(1);
@@ -872,14 +901,14 @@ describe('enhanceMermaid: zoom', () => {
     expect(resized).toBe(shown);
   });
 
-  it('without zoom the dialog is as it was', () => {
+  it('without an add-on the dialog is as it was', () => {
     setup(PAGE);
     expect(dialog().innerHTML).toBe(
       '<div class="mermaid-lightbox-panel"><button type="button" class="mermaid-lightbox-close mermaid-lightbox-tip" aria-label="Close enlarged diagram"></button><div class="mermaid-lightbox-inner"></div></div>',
     );
   });
 
-  it('without zoom nothing listens for zoom input', () => {
+  it('without an add-on nothing listens for its input', () => {
     // Spy on whichever prototype defines it: happy-dom's elements don't inherit
     // from the global EventTarget.
     let proto: EventTarget = document.createElement('dialog');
@@ -897,6 +926,8 @@ describe('enhanceMermaid: zoom', () => {
     // The spy does see the dialog's own listeners.
     expect(onDialog).toContain('close');
     expect(onDialog.filter((type) => ZOOM_INPUT.test(type))).toEqual([]);
+    // The close button's click, and the backdrop's.
+    expect(onDialog.sort()).toEqual(['blur', 'click', 'click', 'close']);
     // The core sizes the diagram again on a resize, opens it on a click of the
     // page, and closes it on `closeOn`. Nothing else.
     expect(listenOnWindow.mock.calls.map(([type]) => type)).toEqual(['resize']);
@@ -904,6 +935,107 @@ describe('enhanceMermaid: zoom', () => {
       .filter((_, i) => listen.mock.contexts[i] === document)
       .map(([type]) => type);
     expect(onDocument.sort()).toEqual(['click', 'theme-change']);
+  });
+});
+
+describe('enhanceMermaid: sourcePanel', () => {
+  // Not `-->`, which happy-dom's parser gets wrong.
+  const SOURCE = 'flowchart LR\n  A --- B';
+  type Show = ReturnType<LightboxPanel>;
+
+  /** The source the add-on is told of for one diagram, `html`, drawn after the library ran. */
+  function sourceShown(html: string, options: EnhanceOptions = {}) {
+    const show = vi.fn<Show>();
+    setup(html, { ...options, sourcePanel: () => show });
+    render($('pre.mermaid'));
+    handle!.refresh();
+    click(enlarge());
+    expect(show).toHaveBeenCalledOnce();
+    return show.mock.calls[0]![0].source;
+  }
+
+  it('calls it once with the dialog, and what it returns once for each opening', () => {
+    const show = vi.fn<Show>();
+    const sourcePanel = vi.fn<LightboxPanel>(() => show);
+    const lightbox = setup(`<pre class="mermaid">${RENDERED}</pre>`, { sourcePanel });
+    expect(show).not.toHaveBeenCalled();
+    click(enlarge());
+    window.dispatchEvent(new Event('resize'));
+    expect(show).toHaveBeenCalledTimes(1);
+    expect(show.mock.calls[0]![0].node).toBe(inner().querySelector('svg'));
+    lightbox.close();
+    click(enlarge());
+    expect(show).toHaveBeenCalledTimes(2);
+    expect(sourcePanel).toHaveBeenCalledExactlyOnceWith(lightbox.dialog, expect.any(Function));
+  });
+
+  it('gives it a way to fit the content again', () => {
+    const scaleFor = vi.fn<ReturnType<LightboxZoom>>(() => 1);
+    let refit = () => {};
+    setup(`<pre class="mermaid">${RENDERED}</pre>`, {
+      zoom: () => scaleFor,
+      sourcePanel: (_, given) => {
+        refit = given;
+        return () => {};
+      },
+    });
+    refit();
+    expect(scaleFor).not.toHaveBeenCalled();
+    click(enlarge());
+    refit();
+    expect(scaleFor).toHaveBeenCalledTimes(2);
+  });
+
+  it('tells it the source that the page shows', () => {
+    expect(sourceShown(`<pre class="mermaid">\n  ${SOURCE}\n</pre>`)).toBe(
+      $('.mermaid-source').textContent,
+    );
+    handle!.destroy();
+    expect(sourceShown(`<pre class="mermaid" data-mermaid-source-text="pie">x</pre>`)).toBe('pie');
+  });
+
+  it("falls back to the page's own block, without what is beside the code", () => {
+    const after = `<pre class="mermaid">${RENDERED}</pre>`;
+    const code = '<pre>\n  <b>flowchart</b> LR\n    A\n</pre>';
+    const blocks = [
+      `<div class="mermaid-source" hidden><button>Copy</button><i>mermaid</i>${code}</div>`,
+      code.replace('<pre>', '<pre class="mermaid-source" hidden>'),
+    ];
+    for (const block of blocks) {
+      for (const html of [after + block, `<div class="mermaid-figure">${after}${block}</div>`]) {
+        for (const placement of ['wrap', 'inside'] as const) {
+          expect(sourceShown(html, { placement }), html).toBe('flowchart LR\n  A');
+          handle!.destroy();
+        }
+      }
+    }
+  });
+
+  it("prefers the source it read, and the one the page names, to the page's block", () => {
+    const block = '<pre class="mermaid-source" hidden>themed</pre>';
+    expect(sourceShown(`<pre class="mermaid">${SOURCE}</pre>${block}`)).toBe(SOURCE);
+    handle!.destroy();
+    expect(
+      sourceShown(`<pre class="mermaid" data-mermaid-source-text="pie">${RENDERED}</pre>${block}`),
+    ).toBe('pie');
+  });
+
+  it('tells it no source when it knows none', () => {
+    expect(sourceShown(`<pre class="mermaid">${RENDERED}</pre>`)).toBeUndefined();
+  });
+
+  it('hides the source where the attribute is off, but not with source: false', () => {
+    const pre = `<pre class="mermaid">${SOURCE}</pre>`;
+    expect(sourceShown(pre, { source: false })).toBe(SOURCE);
+    expect($('.mermaid-source-toggle')).toBeNull();
+    handle!.destroy();
+    expect(sourceShown(`<div data-mermaid-source="off">${pre}</div>`)).toBeUndefined();
+    handle!.destroy();
+    expect(
+      sourceShown(
+        `<div data-mermaid-source="off"><pre class="mermaid" data-mermaid-source="on">${SOURCE}</pre></div>`,
+      ),
+    ).toBe(SOURCE);
   });
 });
 
