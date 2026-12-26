@@ -30,6 +30,7 @@
     <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <link rel="stylesheet" href="../dist/style.css" />
     <link rel="stylesheet" href="../dist/zoom.css" />
+    <link rel="stylesheet" href="../dist/source.css" />
     <link rel="stylesheet" href="demo.css" />
     <script>
       // A stored choice of light or dark, before the first paint (color-mode.js stores it).
@@ -60,7 +61,7 @@
       Vue owns these diagrams, so the library is called with <code>placement: 'inside'</code>: each
       Enlarge button goes inside the element Mermaid draws into, and nothing Vue rendered is moved.
       The buttons below make Vue re-render in different ways; every diagram keeps one working
-      Enlarge button. You can zoom in on the enlarged diagram.
+      Enlarge button. You can zoom in on the enlarged diagram, and show its source beside it.
     </p>
     <p id="mermaid-version"></p>
 
@@ -93,6 +94,7 @@
     <script type="module">
       import { enhanceMermaid } from '../dist/mermaid-lightbox.js';
       import { zoom } from '../dist/zoom.js';
+      import { sourcePanel } from '../dist/source.js';
       import { addColorToggle, isDark } from './color-mode.js';
       import { runMermaid } from './load-error.js';
       import {
@@ -151,7 +153,12 @@
 
       // Before Vue mounts, so the library reads each diagram's source before
       // Mermaid draws over it.
-      enhanceMermaid({ selector: 'pre.mermaid', placement: 'inside', zoom: zoom() });
+      enhanceMermaid({
+        selector: 'pre.mermaid',
+        placement: 'inside',
+        zoom: zoom(),
+        sourcePanel: sourcePanel(),
+      });
 
       createApp({
         components: { MermaidDiagram },
