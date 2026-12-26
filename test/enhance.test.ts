@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   type EnhanceOptions,
@@ -726,6 +727,86 @@ describe('enhanceMermaid: the source button', () => {
     expect(document.body.innerHTML).toBe(
       `<pre class="mermaid" data-processed="true">${RENDERED}</pre>`,
     );
+  });
+});
+
+describe('enhanceMermaid: icons', () => {
+  const svg = (name: string) => `<svg viewBox="0 0 24 24" data-icon="${name}"></svg>`;
+  const icons = { enlarge: svg('enlarge'), source: svg('source'), close: svg('close') };
+  const DRAWN = `<pre class="mermaid" data-mermaid-source-text="flowchart LR">${RENDERED}</pre>`;
+  const BUTTONS = [
+    ['enlarge', '.mermaid-enlarge', 'Enlarge flowchart'],
+    ['source', '.mermaid-source-toggle', 'Show flowchart source'],
+    ['close', '.mermaid-lightbox-close', 'Close enlarged diagram'],
+  ] as const;
+
+  it("puts the page's markup in each button, hidden, and keeps the names", () => {
+    setup(DRAWN, { icons });
+    for (const [icon, selector, name] of BUTTONS) {
+      const button = $(selector);
+      expect(button.innerHTML).toBe(
+        `<span class="mermaid-lightbox-icon" aria-hidden="true">${icons[icon]}</span>`,
+      );
+      expect(button.classList.contains('mermaid-lightbox-has-icon')).toBe(true);
+      expect(button.classList.contains('mermaid-lightbox-tip')).toBe(true);
+      expect(button.getAttribute('aria-label')).toBe(name);
+    }
+    const toggle = $('.mermaid-source-toggle');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    click(toggle.querySelector('svg')!);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    click(enlarge().querySelector('svg')!);
+    expect(dialog().open).toBe(true);
+  });
+
+  it('keeps the default for an icon that is empty or missing', () => {
+    setup(DRAWN, { icons: { enlarge: '', source: icons.source } });
+    for (const selector of ['.mermaid-enlarge', '.mermaid-lightbox-close']) {
+      expect($(selector).childNodes).toHaveLength(0);
+      expect($(selector).classList.contains('mermaid-lightbox-has-icon')).toBe(false);
+    }
+    expect($('.mermaid-source-toggle [data-icon="source"]')).not.toBeNull();
+  });
+
+  it('leaves a button that came with the page as it is', () => {
+    setup(
+      `<div class="mermaid-figure">${DRAWN}<button class="mermaid-enlarge"><b>Mine</b></button></div>`,
+      { icons },
+    );
+    expect(enlarge().innerHTML).toBe('<b>Mine</b>');
+    expect(enlarge().classList.contains('mermaid-lightbox-has-icon')).toBe(false);
+  });
+
+  it('does not take an icon inside the diagram element for the drawing', () => {
+    setup(DRAWN, { icons, placement: 'inside' });
+    $('pre.mermaid > svg').remove();
+    handle!.open($('pre.mermaid'));
+    expect(dialog().open).toBe(false);
+  });
+
+  it('settles, and destroy() leaves nothing behind', async () => {
+    setup(DRAWN, { icons });
+    await settle();
+    const before = document.body.innerHTML;
+    handle!.refresh();
+    expect(document.body.innerHTML).toBe(before);
+    handle!.destroy();
+    handle = undefined;
+    expect(document.body.innerHTML).toBe(DRAWN);
+  });
+
+  it.each([
+    ['source', '.mermaid-source-toggle', 'm18 16 4-4-4-4M6 8l-4 4 4 4m8.5-12-5 16'],
+    ['enlarge', '.mermaid-enlarge', 'M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7'],
+    ['close', '.mermaid-lightbox-close', 'M18 6 6 18M6 6l12 12'],
+  ])('the stylesheet draws the %s icon unless a page sets its own', (name, selector, path) => {
+    const css = readFileSync('src/style.css', 'utf8');
+    const [, icon] = css.match(
+      new RegExp(
+        `\\${selector}::before \\{\\s*mask: var\\(\\s*--mermaid-lightbox-icon-${name},\\s*url\\("data:image/svg\\+xml,([^"]+)`,
+      ),
+    )!;
+    expect(decodeURIComponent(icon!)).toContain(`<path d='${path}'/>`);
   });
 });
 

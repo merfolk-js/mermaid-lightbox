@@ -16,6 +16,14 @@
  *                                sit in the space above (0 puts them over it)
  *   --mermaid-lightbox-source-gap  space between a diagram and its source
  *
+ * The buttons' icons are properties too. Each is a `url()` of an image, of which
+ * only the shape shows, in the colour of the button's icons:
+ *
+ *   --mermaid-lightbox-icon-enlarge
+ *   --mermaid-lightbox-icon-source
+ *   --mermaid-lightbox-icon-close
+ *   --mermaid-lightbox-icon-size   width and height of every icon
+ *
  * The defaults are system colours, which follow the page's `color-scheme`.
  * The build puts the tooltip's rules in the same file.
  */
@@ -63,6 +71,7 @@
      reach left. */
   --mermaid-lightbox-tip-inset: calc(100% + var(--mermaid-lightbox-tip-gap, 0.5rem)) 0 auto auto;
   --mermaid-lightbox-tip-shift: 0;
+  --mermaid-lightbox-icon-box: var(--mermaid-lightbox-icon-size, 1rem);
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -155,33 +164,54 @@
   display: none;
 }
 
-/* Both icons are masks filled with the text colour, so the buttons need no
+/* The icons are masks filled with the text colour, so the buttons need no
    markup of their own. */
 .mermaid-enlarge::before,
 .mermaid-source-toggle::before,
 .mermaid-lightbox-close::before {
   content: '';
   flex: none;
+  width: var(--mermaid-lightbox-icon-box);
+  height: var(--mermaid-lightbox-icon-box);
   background-color: currentColor;
 }
-.mermaid-enlarge::before,
 .mermaid-source-toggle::before {
-  width: 1rem;
-  height: 1rem;
-}
-.mermaid-source-toggle::before {
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m18 16 4-4-4-4M6 8l-4 4 4 4m8.5-12-5 16'/%3E%3C/svg%3E")
+  mask: var(
+      --mermaid-lightbox-icon-source,
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m18 16 4-4-4-4M6 8l-4 4 4 4m8.5-12-5 16'/%3E%3C/svg%3E")
+    )
     center / contain no-repeat;
 }
 .mermaid-enlarge::before {
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7'/%3E%3C/svg%3E")
+  mask: var(
+      --mermaid-lightbox-icon-enlarge,
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7'/%3E%3C/svg%3E")
+    )
     center / contain no-repeat;
 }
 .mermaid-lightbox-close::before {
-  width: 1.125rem;
-  height: 1.125rem;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E")
+  mask: var(
+      --mermaid-lightbox-icon-close,
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E")
+    )
     center / contain no-repeat;
+}
+/* A page's own icon, from the `icons` option, takes the mask's place, in the zoom
+   buttons too. It is a flex box so that space around the markup takes no room,
+   even in a <pre>, and passes clicks and the cursor through to its button. */
+.mermaid-lightbox-has-icon::before {
+  display: none;
+}
+.mermaid-lightbox-icon {
+  display: flex;
+  flex: none;
+  width: var(--mermaid-lightbox-icon-box);
+  height: var(--mermaid-lightbox-icon-box);
+  pointer-events: none;
+}
+.mermaid-lightbox-icon > svg {
+  width: 100%;
+  height: 100%;
 }
 /* High contrast modes replace background colours, which would hide a mask's
    fill; paint it with the system button text colour instead, and draw the edge
@@ -246,6 +276,7 @@ html:has(.mermaid-lightbox[open]) {
    a corner of it. The negative margin puts it as far from the panel's right
    edge as from its top, while the diagram keeps the wider side padding. */
 .mermaid-lightbox-close {
+  --mermaid-lightbox-icon-box: var(--mermaid-lightbox-icon-size, 1.125rem);
   align-self: flex-end;
   width: 2.5rem;
   height: 2.5rem;

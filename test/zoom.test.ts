@@ -95,6 +95,29 @@ describe('zoom: the buttons', () => {
     }
   });
 
+  it('takes some of the icons as markup, and keeps the names and the other icons', () => {
+    const svg = (name: string) => `<svg viewBox="0 0 24 24" data-icon="${name}"></svg>`;
+    setup({ icons: { zoomIn: svg('in'), zoomOut: svg('out'), fit: svg('fit') } });
+    for (const [part, name] of [
+      ['in', 'Zoom in'],
+      ['out', 'Zoom out'],
+      ['fit', 'Fit to view'],
+    ] as const) {
+      expect(button(part).outerHTML).toBe(
+        `<button type="button" class="mermaid-lightbox-zoom-${part} mermaid-lightbox-tip mermaid-lightbox-has-icon" aria-label="${name}">` +
+          `<span class="mermaid-lightbox-icon" aria-hidden="true">${svg(part)}</span></button>`,
+      );
+    }
+    handle.destroy();
+    expect(document.querySelector('.mermaid-lightbox-icon')).toBeNull();
+    setup({ icons: { zoomIn: '', fit: svg('fit') } });
+    for (const part of ['in', 'out'] as const) {
+      expect(button(part).childNodes).toHaveLength(0);
+      expect(button(part).className).toBe(`mermaid-lightbox-zoom-${part} mermaid-lightbox-tip`);
+    }
+    expect(button('fit').querySelector('[data-icon="fit"]')).not.toBeNull();
+  });
+
   it('shows them while something that can be zoomed is open', async () => {
     setup();
     open();
@@ -629,16 +652,19 @@ describe('zoom: the files', () => {
   const src = 'src/';
 
   it.each([
-    ['out', 'M5 12h14'],
+    ['out', 'zoom-out', 'M5 12h14'],
     [
+      'fit',
       'fit',
       'M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M9 8h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z',
     ],
-    ['in', 'M12 5v14M5 12h14'],
-  ])('draws the %s icon as it was designed', (part, path) => {
+    ['in', 'zoom-in', 'M12 5v14M5 12h14'],
+  ])('draws the %s icon as it was designed, unless a page sets its own', (part, property, path) => {
     const css = readFileSync(`${src}zoom.css`, 'utf8');
     const [, icon] = css.match(
-      new RegExp(`-zoom-${part}::before \\{\\s*mask: url\\("data:image/svg\\+xml,([^"]+)`),
+      new RegExp(
+        `-zoom-${part}::before \\{\\s*mask: var\\(\\s*--mermaid-lightbox-icon-${property},\\s*url\\("data:image/svg\\+xml,([^"]+)`,
+      ),
     )!;
     expect(decodeURIComponent(icon!)).toContain(`<path d='${path}'/>`);
   });

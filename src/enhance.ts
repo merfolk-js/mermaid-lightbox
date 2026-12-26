@@ -1,7 +1,7 @@
 import { cloneForLightbox } from './clone';
 import { diagramLabel } from './labels';
 import { type LightboxZoom, createLightbox } from './lightbox';
-import { nameButton, removeTip, setAttribute } from './name';
+import { type LightboxIcons, nameButton, removeTip, setAttribute, setIcon } from './name';
 import { MAX_SCALE, MIN_SCALE, naturalSize } from './scale';
 
 export interface EnhanceText {
@@ -13,6 +13,11 @@ export interface EnhanceText {
   enlarge: (label: string) => string;
   /** Accessible name of a diagram's source button, given the diagram's label. */
   source: (label: string) => string;
+}
+
+export interface EnhanceIcons extends LightboxIcons {
+  /** The buttons that show a diagram's source. */
+  source?: string;
 }
 
 export interface EnhanceOptions {
@@ -83,6 +88,14 @@ export interface EnhanceOptions {
    * @default true
    */
   tooltips?: boolean;
+  /**
+   * SVG markup to use for the buttons' icons, in place of the
+   * library's own. It goes into the page as it is, so it must be markup you
+   * trust, never user input. An icon that is missing or empty stays as it was.
+   * A button that came with the page keeps its own. `zoom()` has its own
+   * option for its buttons.
+   */
+  icons?: EnhanceIcons;
   /** Lets the dialog zoom: `zoom()` from the `/zoom` entry. */
   zoom?: LightboxZoom;
 }
@@ -150,11 +163,12 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
     source = true,
     labels = {},
     tooltips = true,
+    icons = {},
     zoom,
   } = options;
   const text = { ...DEFAULT_TEXT, ...options.text };
   const doc = root.nodeType === Node.DOCUMENT_NODE ? (root as Document) : root.ownerDocument!;
-  const lightbox = createLightbox(doc, closeOn, text.close, tooltips, zoom);
+  const lightbox = createLightbox(doc, closeOn, text.close, tooltips, icons.close, zoom);
 
   /**
    * A diagram's SVG, once Mermaid has finished drawing it. Mermaid builds the
@@ -163,7 +177,10 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
    * size.
    */
   const renderedSvg = (diagram: Element) => {
-    const svg = diagram.querySelector<SVGSVGElement>('svg');
+    // With `placement: 'inside'` the element also holds the buttons, and their icons.
+    const svg = [...diagram.querySelectorAll('svg')].find(
+      (el) => !el.closest('.mermaid-lightbox-icon'),
+    );
     const parent = svg?.parentElement;
     const drawing = parent !== diagram && !!svg?.id && parent?.id === `d${svg.id}`;
     return svg && !drawing ? svg : null;
@@ -238,6 +255,7 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
     button.className = className;
     if (className === BUTTON_CLASS) button.setAttribute('aria-haspopup', 'dialog');
     button.setAttribute(CREATED, '');
+    setIcon(button, className === BUTTON_CLASS ? icons.enlarge : icons.source);
     figure.append(button);
     return button;
   };

@@ -20,12 +20,25 @@ export interface ZoomText {
   level: (percent: number) => string;
 }
 
+/** SVG markup for the buttons' icons. */
+export interface ZoomIcons {
+  zoomIn?: string;
+  zoomOut?: string;
+  fit?: string;
+}
+
 export interface ZoomOptions {
   /** The largest scale the reader can zoom to. An image stops at 1. Default 4. */
   max?: number;
   /** Show a button's name above it on hover and keyboard focus. `false` uses `title`. Default `true`. */
   tooltips?: boolean;
   text?: Partial<ZoomText>;
+  /**
+   * SVG markup to use for the buttons' icons, in place of the library's own. It
+   * goes into the page as it is, so it must be markup you trust, never user input.
+   * An icon that is missing or empty stays as it was.
+   */
+  icons?: ZoomIcons;
 }
 
 const DEFAULT_TEXT: ZoomText = {
@@ -84,6 +97,10 @@ const PANNING_CLASS = 'mermaid-lightbox-panning';
 /** Shows the `aria-label` of a button above it. See tooltip.css. */
 const TIP_CLASS = 'mermaid-lightbox-tip';
 
+/** A page's own icon, and the button that has one. See style.css. */
+const ICON_CLASS = 'mermaid-lightbox-icon';
+const HAS_ICON_CLASS = 'mermaid-lightbox-has-icon';
+
 /** The height that the buttons take from the content, which zoom.css pads it by. */
 const SPACE_PROPERTY = '--mermaid-lightbox-zoom-space';
 
@@ -124,7 +141,7 @@ const distanceTo = (event: PointerEvent, from: Press) =>
  */
 export function zoom(options: ZoomOptions = {}): LightboxZoom {
   const text = { ...DEFAULT_TEXT, ...options.text };
-  const tooltips = options.tooltips ?? true;
+  const { tooltips = true, icons = {} } = options;
 
   return (dialog) => {
     const doc = dialog.ownerDocument;
@@ -161,13 +178,27 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
     let nudgeTimer: ReturnType<typeof setTimeout> | undefined;
     let pulseTimer: ReturnType<typeof setTimeout> | undefined;
 
-    const addButton = (part: string, name: string, onPress: () => void) => {
+    const addButton = (
+      part: string,
+      name: string,
+      svg: string | undefined,
+      onPress: () => void,
+    ) => {
       const button = doc.createElement('button');
       button.type = 'button';
       button.className = `mermaid-lightbox-zoom-${part}`;
       button.setAttribute('aria-label', name);
       if (tooltips) button.classList.add(TIP_CLASS);
       else button.title = name;
+      // The core's setIcon(), of which this file can import only the types.
+      if (svg) {
+        const icon = doc.createElement('span');
+        icon.className = ICON_CLASS;
+        icon.setAttribute('aria-hidden', 'true');
+        icon.innerHTML = svg;
+        button.classList.add(HAS_ICON_CLASS);
+        button.append(icon);
+      }
       button.addEventListener('click', () => {
         if (button.getAttribute('aria-disabled') !== 'true') onPress();
       });
@@ -599,9 +630,9 @@ export function zoom(options: ZoomOptions = {}): LightboxZoom {
     group.setAttribute('role', 'group');
     group.setAttribute('aria-label', text.group);
     group.hidden = true;
-    const outButton = addButton('out', text.zoomOut, zoomOut);
-    const fitButton = addButton('fit', text.fit, zoomToFit);
-    const inButton = addButton('in', text.zoomIn, zoomIn);
+    const outButton = addButton('out', text.zoomOut, icons.zoomOut, zoomOut);
+    const fitButton = addButton('fit', text.fit, icons.fit, zoomToFit);
+    const inButton = addButton('in', text.zoomIn, icons.zoomIn, zoomIn);
     const level = doc.createElement('span');
     level.className = 'mermaid-lightbox-zoom-level';
     level.setAttribute('aria-live', 'polite');

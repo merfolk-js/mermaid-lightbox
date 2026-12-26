@@ -160,6 +160,21 @@ describe('enhanceLightbox', () => {
     expect(copy.style.height).toBe('600px');
   });
 
+  it('never takes an icon in a button for something to enlarge', () => {
+    const icon = '<svg class="icon"></svg>';
+    const html = '<svg class="chart"></svg>';
+    const handle = setup(html, { selector: 'svg', icons: { enlarge: icon, close: icon } });
+    handle.refresh();
+    handle.refresh();
+    expect($$('.mermaid-lightbox-item')).toHaveLength(1);
+    expect($('.mermaid-enlarge').innerHTML).toBe(
+      `<span class="mermaid-lightbox-icon" aria-hidden="true">${icon}</span>`,
+    );
+    handle.destroy();
+    handles = [];
+    expect(document.body.innerHTML).toBe(html);
+  });
+
   it('unwraps everything on destroy', () => {
     const handle = setup('<p><span class="box">x</span></p>', { selector: '.box' });
     handle.destroy();
