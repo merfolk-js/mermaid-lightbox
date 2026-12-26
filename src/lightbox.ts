@@ -96,6 +96,8 @@ export function createLightbox(
   // The control that opened the dialog; focus returns to it on close.
   let opener: HTMLElement | null = null;
   let shown: LightboxContent | null = null;
+  // Whether a click of the pointer closed it. A key's click has a `detail` of 0.
+  let byPointer = false;
 
   /**
    * Size the content to fill the space the dialog allows, within its scale
@@ -140,14 +142,20 @@ export function createLightbox(
     opener = null;
     if (!returnTarget) return;
     quietTip(returnTarget);
-    returnTarget.focus();
+    // A browser can take this focus for the keyboard's, and would leave the button
+    // solid until the reader clicks elsewhere.
+    returnTarget.focus(byPointer ? { focusVisible: false } : undefined);
   });
 
-  closeButton.addEventListener('click', close);
+  const closeByClick = (event: MouseEvent) => {
+    byPointer = event.detail > 0;
+    close();
+  };
+  closeButton.addEventListener('click', closeByClick);
 
   // A click on the dialog itself is a click on the backdrop around the panel.
   dialog.addEventListener('click', (event) => {
-    if (event.target === dialog) close();
+    if (event.target === dialog) closeByClick(event);
   });
 
   const onResize = () => {
@@ -162,6 +170,7 @@ export function createLightbox(
     open(content, from) {
       if (dialog.open) return;
       opener = from;
+      byPointer = false;
       shown = content;
       inner.replaceChildren(content.node);
       dialog.setAttribute('aria-label', content.name);

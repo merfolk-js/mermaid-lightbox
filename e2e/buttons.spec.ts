@@ -75,6 +75,8 @@ const expectNoSidewaysScroll = async (page: Page) =>
   expect((await overflow(page, 'html')).across).toBe(0);
 
 const TRANSPARENT = 'rgba(0, 0, 0, 0)';
+/** The faint background of a button that is over what it belongs to, on a white page. */
+const BACKING = 'color(srgb 1 1 1 / 0.7)';
 const textColour = (page: Page) => page.evaluate(() => getComputedStyle(document.body).color);
 /** Move the pointer off everything, to the corner of the page. */
 const pointAway = (page: Page) => page.mouse.move(0, 0);
@@ -135,9 +137,9 @@ for (const placement of ['wrap', 'inside'] as const) {
     for (const selector of ON_PAGE) {
       await opacityOf(page, selector).toBe(0.75);
       // Inside, the diagram's own background could hide an icon with nothing behind it.
-      const { background } = await look(page, selector);
-      if (placement === 'wrap') expect(background).toBe(TRANSPARENT);
-      else expect(background).toBe('color(srgb 1 1 1 / 0.7)');
+      expect((await look(page, selector)).background).toBe(
+        placement === 'wrap' ? TRANSPARENT : BACKING,
+      );
     }
     // A page that wants them stronger at rest doesn't see them fade.
     await page.addStyleTag({ content: ':root { --mermaid-lightbox-rest-opacity: 0.9; }' });
@@ -170,6 +172,8 @@ test('the buttons change at once with reduced motion', async ({ page }) => {
   const durations = () =>
     page.locator(ENLARGE).evaluate((el) => getComputedStyle(el).transitionDuration);
   expect(await durations()).toMatch(/^0\.15s/);
+  // The icon with its background, or it would blink out against it.
+  await expect(page.locator(ENLARGE)).toHaveCSS('transition-property', /\bcolor, background-color/);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   expect(await durations()).toBe('0s');
 });
@@ -240,12 +244,13 @@ for (const [call, html, options] of [
     await enhanceHtml(page, call, html, options);
     await pointAway(page);
     await opacityOf(page, ENLARGE).toBe(0.45);
-    expect((await look(page, ENLARGE)).background).toBe(TRANSPARENT);
+    // The content behind it could hide an icon with nothing behind it.
+    expect((await look(page, ENLARGE)).background).toBe(BACKING);
     await page.locator('.mermaid-lightbox-item > :first-child').hover();
     await opacityOf(page, ENLARGE).toBe(0.75);
     await page.locator(ENLARGE).hover();
-    await opacityOf(page, ENLARGE).toBe(1);
-    expect((await look(page, ENLARGE)).background).not.toBe(TRANSPARENT);
+    const { background } = await look(page, CLOSE);
+    await expect.poll(() => look(page, ENLARGE)).toMatchObject({ background, opacity: 1 });
   });
 }
 
@@ -365,6 +370,41 @@ test('opening and closing leaves no name showing, whichever button gets the focu
   await page.locator(ENLARGE).hover();
   await expect.poll(async () => (await chip(page, ENLARGE)).opacity).toBe(1);
 });
+
+for (const [how, target] of [
+  ['the diagram', 'pre.mermaid > svg'],
+  ['the button', ENLARGE],
+] as const) {
+  test(`the button is quiet again after a click on ${how} and on Close`, async ({ page }) => {
+    await setup(page);
+    await page.locator(target).click();
+    await page.locator(CLOSE).click();
+    await expect(page.locator(ENLARGE)).toBeFocused();
+    await pointAway(page);
+    await expect
+      .poll(() => look(page, ENLARGE))
+      .toMatchObject({ background: TRANSPARENT, opacity: 0.45 });
+    await expect(page.locator(ENLARGE)).toHaveCSS('outline-style', 'none');
+  });
+}
+
+for (const key of ['Escape', 'Enter']) {
+  test(`the button is solid, with its ring, after Enter opened the dialog and ${key} closed it`, async ({
+    page,
+  }) => {
+    await setup(page);
+    // A key first, so that focus() counts as the keyboard's.
+    await page.keyboard.press('Shift');
+    await page.locator(ENLARGE).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator(CLOSE)).toBeFocused();
+    const { background } = await look(page, CLOSE);
+    await page.keyboard.press(key);
+    await expect(page.locator(ENLARGE)).toBeFocused();
+    await expect.poll(() => look(page, ENLARGE)).toMatchObject({ background, opacity: 1 });
+    await expect(page.locator(ENLARGE)).toHaveCSS('outline-style', 'solid');
+  });
+}
 
 test('forced colours draw an edge around the buttons', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'only Chromium emulates forced colours in full');

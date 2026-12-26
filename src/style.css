@@ -99,10 +99,11 @@
   box-shadow: none;
   opacity: var(--mermaid-lightbox-rest-opacity, 0.45);
 }
-/* With `placement: 'inside'` they are on the diagram's own background, which can be
-   as dark as the icons, or as light. In `srgb`, as Chromium can paint white mixed in
+/* With `placement: 'inside'` they are on the diagram's own background, and on an image
+   or another element over its content: either can be as dark as the icons, or as light. In `srgb`, as Chromium can paint white mixed in
    `oklab` as cyan when the element is see-through. */
-:where(.mermaid-lightbox-host) > :is(.mermaid-enlarge, .mermaid-source-toggle) {
+:where(.mermaid-lightbox-host, .mermaid-lightbox-item)
+  > :is(.mermaid-enlarge, .mermaid-source-toggle) {
   background: color-mix(in srgb, var(--mermaid-lightbox-bg, Canvas) 70%, transparent);
 }
 /* With no pointer to bring them out, they start a little stronger. */
@@ -117,6 +118,7 @@
   .mermaid-source-toggle {
     transition:
       opacity 0.15s,
+      color 0.15s,
       background-color 0.15s;
   }
 }
