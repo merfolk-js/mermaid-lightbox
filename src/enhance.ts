@@ -142,6 +142,13 @@ const CREATED = 'data-mermaid-lightbox-created';
 /** How long a scan waits for an animation frame before it runs anyway, as in a hidden tab. */
 const HIDDEN_TAB_DELAY = 100;
 
+/**
+ * The call that looks after each figure. Two calls can find the same diagram;
+ * the first to give it a button keeps it until that call is destroyed, so one
+ * click opens one dialog and neither undoes what the other set up.
+ */
+const keepers = new WeakMap<Element, { live: boolean }>();
+
 const DEFAULT_TEXT: EnhanceText = {
   enlarge: (label) => `Enlarge ${label}`,
   enlarged: (label) => `Enlarged ${label}`,
@@ -182,6 +189,19 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
   } = options;
   const text = { ...DEFAULT_TEXT, ...options.text };
   const doc = root.nodeType === Node.DOCUMENT_NODE ? (root as Document) : root.ownerDocument!;
+  const me = { live: true };
+  /** Whether another call looks after a figure. */
+  const taken = (figure: Element | null) => {
+    const keeper = figure && keepers.get(figure);
+    return !!keeper && keeper !== me && keeper.live;
+  };
+  /** The elements this call created: the ones it may move or remove. */
+  const made = new WeakSet<Element>();
+  const mark = <T extends Element>(element: T) => {
+    element.setAttribute(CREATED, '');
+    made.add(element);
+    return element;
+  };
   const lightbox = createLightbox(
     doc,
     closeOn,
@@ -280,20 +300,18 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
       diagram.classList.add(HOST_CLASS);
       return diagram;
     }
-    const figure = doc.createElement('div');
+    const figure = mark(doc.createElement('div'));
     figure.className = FIGURE_CLASS;
-    figure.setAttribute(CREATED, '');
     diagram.before(figure);
     figure.append(diagram);
     return figure;
   };
 
   const createButton = (figure: Element, className = BUTTON_CLASS): HTMLElement => {
-    const button = doc.createElement('button');
+    const button = mark(doc.createElement('button'));
     button.type = 'button';
     button.className = className;
     if (className === BUTTON_CLASS) button.setAttribute('aria-haspopup', 'dialog');
-    button.setAttribute(CREATED, '');
     setIcon(button, className === BUTTON_CLASS ? icons.enlarge : icons.source);
     figure.append(button);
     return button;
@@ -323,10 +341,9 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
     }
     if (!given) {
       if (!panel) {
-        panel = doc.createElement('pre');
+        panel = mark(doc.createElement('pre'));
         panel.className = SOURCE_CLASS;
         panel.hidden = true;
-        panel.setAttribute(CREATED, '');
         panel.append(doc.createElement('code'));
         panels.set(diagram, panel);
       }
@@ -357,14 +374,16 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
       if (lightbox.element.contains(diagram) || diagram.classList.contains(SOURCE_CLASS)) continue;
       if (inSvg(diagram)) continue;
       capture(diagram);
+      let figure = figureOf(diagram);
+      if (taken(figure)) continue;
       live.add(panels.get(diagram));
       const svg = renderedSvg(diagram);
-      let figure = figureOf(diagram);
       if (!svg) {
         figure?.removeAttribute(READY);
         continue;
       }
       figure ??= createFigure(diagram);
+      keepers.set(figure, me);
       const button = buttonOf(figure) ?? createButton(figure);
       // A button that came with the page may already say what the diagram is.
       const label =
@@ -380,11 +399,11 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
     }
     // A source panel whose diagram has gone.
     for (const panel of root.querySelectorAll(`.${SOURCE_CLASS}[${CREATED}]`)) {
-      if (!live.has(panel)) panel.remove();
+      if (made.has(panel) && !live.has(panel)) panel.remove();
     }
     // A wrapper whose diagram a framework has since replaced.
     for (const figure of root.querySelectorAll(`.${FIGURE_CLASS}[${CREATED}]`)) {
-      if (!figure.querySelector(selector)) figure.remove();
+      if (made.has(figure) && !figure.querySelector(selector)) figure.remove();
     }
     // The scan has seen the page as it is now, its own changes included.
     observer?.takeRecords();
@@ -427,6 +446,9 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
       diagram = closestDiagram(target);
     }
     if (!diagram || !root.contains(diagram) || lightbox.element.contains(diagram)) return;
+    // A diagram drawn since the last scan belongs to no call yet.
+    if (pending !== null) scan();
+    if (taken(figureOf(diagram))) return;
     if (!button?.classList.contains(TOGGLE_CLASS)) return open(diagram);
     const panel = panels.get(diagram);
     if (!panel) return;
@@ -528,15 +550,18 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
       doc.removeEventListener('click', onClick);
       lightbox.destroy();
       for (const el of root.querySelectorAll(`[${CREATED}]`)) {
+        if (!made.has(el)) continue;
         if (el.classList.contains(FIGURE_CLASS)) el.replaceWith(...el.childNodes);
         else el.remove();
       }
       for (const figure of root.querySelectorAll(`[${READY}]`)) {
+        if (taken(figure)) continue;
         figure.removeAttribute(READY);
         figure.classList.remove(HOST_CLASS, CLICKABLE_CLASS);
         // A button that came with the page stays.
         [...figure.children].forEach(removeTip);
       }
+      me.live = false;
     },
   };
 }
