@@ -391,7 +391,7 @@ enhanceMermaid({
 });
 ```
 
-`enhanceMermaid()` takes `enlarge`, `source` and `close`, `enhanceImages()` and `enhanceLightbox()` take `enlarge` and `close`, and `zoom()` takes `zoomIn`, `zoomOut` and `fit`. An icon that is missing or an empty string stays the library's. The SVG needs a `viewBox` to scale to the icon's size, and `currentColor` in it is the colour of the other icons. The same markup goes into every button of its kind, so leave out `id`s, or use ones that no other icon has.
+`enhanceMermaid()` takes `enlarge`, `source` and `close`, `enhanceImages()` and `enhanceLightbox()` take `enlarge` and `close`, and `zoom()` takes `zoomIn`, `zoomOut` and `fit`. An icon that is missing or an empty string stays the library's. The SVG needs a `viewBox` to scale to the icon's size, and `currentColor` in it is the colour of the other icons. Leave `id`s out of the markup: the same markup goes into that button on every diagram, so an `id` in it would be on the page more than once.
 
 **The markup goes into the page as it is, so it must be markup you trust, never user input.** Assistive technology skips it: the buttons keep their names, from `text`. A button that [came with the page](#markup-you-already-have) keeps the contents you gave it.
 

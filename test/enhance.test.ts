@@ -598,6 +598,34 @@ describe('enhanceMermaid: the source button', () => {
     expect(panel().textContent).toBe(CODE);
   });
 
+  it.each(['wrap', 'inside'] as const)(
+    "leaves a comment beside the source out of it, with placement '%s'",
+    (placement) => {
+      setup('<pre class="mermaid"><!-- prettier-ignore -->flowchart LR\n  A<!----></pre>', {
+        placement,
+      });
+      render($('pre.mermaid'));
+      handle!.refresh();
+      expect($('.mermaid-source').textContent).toBe('flowchart LR\n  A');
+    },
+  );
+
+  it.each(['wrap', 'inside'] as const)(
+    "keeps the source when only a comment is left in the diagram, with placement '%s'",
+    (placement) => {
+      setup('<pre class="mermaid">flowchart LR\n  A</pre>', { placement, observe: false });
+      const pre = $('pre.mermaid');
+      render(pre);
+      handle!.refresh();
+      // What a framework leaves in place of an element it has taken out.
+      pre.querySelector(':scope > svg')!.replaceWith(document.createComment('v-if'));
+      handle!.refresh();
+      render(pre);
+      handle!.refresh();
+      expect($('.mermaid-source').textContent).toBe('flowchart LR\n  A');
+    },
+  );
+
   it('adds none with source: false', () => {
     setupDrawn({ source: false });
     expect($$('.mermaid-enlarge')).toHaveLength(1);

@@ -216,8 +216,11 @@ export function enhanceMermaid(options: EnhanceOptions = {}): LightboxHandle {
   const sources = new WeakMap<Element, string>();
   const capture = (diagram: Element) => {
     if (drawingIn(diagram)) return;
-    // Not the text of a button beside the source, such as its icon's <title>.
-    const nodes = [...diagram.childNodes].filter((node) => node.nodeName !== 'BUTTON');
+    // Not a comment, whose `textContent` is its text, nor a button beside the source, whose
+    // icon can have a <title>.
+    const nodes = [...diagram.childNodes].filter(
+      (node) => !/^(BUTTON|#comment)$/.test(node.nodeName),
+    );
     const code = dedent(nodes.map((node) => node.textContent).join(''));
     if (code) sources.set(diagram, code);
   };
