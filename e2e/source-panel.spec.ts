@@ -176,12 +176,21 @@ test('zoom does nothing to a diagram that the source covers', async ({ page }) =
     content: await copyBox(page),
     scroll: await page.locator(INNER).evaluate((el) => [el.scrollLeft, el.scrollTop]),
   });
-  const pinch = async (selector: string) => {
-    await page.locator(selector).hover();
-    await page.keyboard.down('Control');
-    await page.mouse.wheel(0, -100);
-    await page.keyboard.up('Control');
-  };
+  // Not a real one: with nothing to prevent it, Firefox on Linux would zoom the page.
+  const pinch = (selector: string) =>
+    page.locator(selector).evaluate((el) => {
+      const { left, top, width, height } = el.getBoundingClientRect();
+      el.dispatchEvent(
+        new WheelEvent('wheel', {
+          ctrlKey: true,
+          deltaY: -100,
+          clientX: left + width / 2,
+          clientY: top + height / 2,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
   // Away from where it opens, so that a scroll would show too.
   await page.locator(INNER).evaluate((el) => (el.scrollLeft = 60));
   const before = await state();
