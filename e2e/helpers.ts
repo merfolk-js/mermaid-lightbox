@@ -17,6 +17,7 @@ interface PageGlobals {
     enhanceMermaid(options?: Record<string, unknown>): { destroy(): void };
   };
   MermaidLightboxZoom: { zoom(options?: Record<string, unknown>): unknown };
+  MermaidLightboxSource: { sourcePanel(options?: Record<string, unknown>): unknown };
   lightbox?: { destroy(): void };
 }
 
@@ -75,6 +76,25 @@ export async function enhanceWithZoom(
       });
     },
     { zoomOptions, options },
+  );
+}
+
+/** `enhance()` with the source add-on, and zoom too if asked for. */
+export async function enhanceWithSource(
+  page: Page,
+  { zoom = false, ...options }: Record<string, unknown> = {},
+  sourceOptions: Record<string, unknown> = {},
+) {
+  await page.evaluate(
+    ({ zoom, options, sourceOptions }) => {
+      const globals = window as unknown as PageGlobals;
+      globals.lightbox = globals.MermaidLightbox.enhanceMermaid({
+        ...options,
+        ...(zoom ? { zoom: globals.MermaidLightboxZoom.zoom() } : {}),
+        sourcePanel: globals.MermaidLightboxSource.sourcePanel(sourceOptions),
+      });
+    },
+    { zoom, options, sourceOptions },
   );
 }
 
