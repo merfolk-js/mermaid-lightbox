@@ -67,6 +67,7 @@ Call `enhanceMermaid()` once, before or after Mermaid runs. It watches the page,
 | `labels`             | `{}`         | Extra diagram names, keyed by the SVG's `aria-roledescription`.                                                                                                                                                          |
 | `text`               | English      | `enlarge(label)`, `enlarged(label)`, `close` and `source(label)`: the accessible names, for translation.                                                                                                                 |
 | `tooltips`           | `true`       | Show the names of the Enlarge, source and close buttons in small chips on hover and keyboard focus. `false` uses the browser's own tooltips, from `title`. The zoom buttons have their own option, `zoom({ tooltips })`. |
+| `icons`              | none         | SVG markup for the `enlarge`, `source` and `close` icons, in place of the library's. See [Your own icons](#your-own-icons).                                                                                              |
 | `zoom`               | off          | `zoom()` from the `/zoom` entry, to zoom in the dialog. See [Zoom](#zoom).                                                                                                                                               |
 
 `enhanceMermaid()` returns `{ dialog, refresh(), open(diagram), close(), destroy() }`. `destroy()` removes everything the call added.
@@ -126,12 +127,13 @@ The buttons sit in a pill at the bottom of the panel, which fills the dialog. Ea
 
 There are no instructions on screen. Edges with more beyond them fade out, except where scrollbars take up space and show that already. A diagram that opens larger than the view slides a little and back, once. A plain wheel over content with nothing to scroll that way makes the buttons pulse. With reduced motion nothing slides or glides, and the pulse is a ring that fades.
 
-`zoom()` takes three options:
+`zoom()` takes four options:
 
 | Option     | Default | What it does                                                                                                                                                                                         |
 | ---------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `max`      | `4`     | The largest scale you can zoom to, as a multiple of the natural size. Never less than the opening scale.                                                                                             |
 | `tooltips` | `true`  | Show each button's name above it on hover and keyboard focus. `false` uses the browser's own tooltip, from `title`. The other buttons follow the `tooltips` option of the call you pass `zoom()` to. |
+| `icons`    | none    | SVG markup for the `zoomIn`, `zoomOut` and `fit` icons, in place of the library's. See [Your own icons](#your-own-icons).                                                                            |
 | `text`     | English | The names, for translation, below.                                                                                                                                                                   |
 
 | `text` key | Default                         | Names                                                                               |
@@ -231,6 +233,7 @@ Each image, or the `<picture>` around it, goes in a new `<span class="mermaid-li
 | `maxScale`         | `1`        | Largest scale an image is shown at. Above 1 it would blur.                                                                                                                                                                   |
 | `text`             | English    | `enlarge(alt)`, `enlarged(alt)` and `close`: the accessible names, for translation.                                                                                                                                          |
 | `tooltips`         | `true`     | Show the close button's name in a small chip. `false` uses `title`. An image's Enlarge button always uses `title`, as a chip could reach out of a small image. The zoom buttons have their own option, `zoom({ tooltips })`. |
+| `icons`            | none       | SVG markup for the `enlarge` and `close` icons, in place of the library's. See [Your own icons](#your-own-icons).                                                                                                            |
 | `zoom`             | off        | `zoom()` from the `/zoom` entry, to zoom in the dialog. See [Zoom](#zoom).                                                                                                                                                   |
 
 `enhanceImages()` returns `{ dialog, refresh(), open(img), close(), destroy() }`, like `enhanceMermaid()`.
@@ -262,7 +265,7 @@ Hooks change what the dialog shows:
 | `openOnClick` | `true`                     | Clicking the element opens the dialog too.                                                            |
 | `text`        | English                    | `enlarge(label)`, `enlarged(label)` and `close`: the accessible names, for translation.               |
 
-`root`, `closeOn`, `observe` and `tooltips` work as they do for images, and `zoom` as in [Zoom](#zoom). It returns `{ dialog, refresh(), open(el), close(), destroy() }`. `enhanceImages()` is `enhanceLightbox()` with image settings: its `copy` asks for the widest `srcset` candidate and its `size` is the image's natural size. When two calls match the same element, the first one to wrap it keeps it.
+`root`, `closeOn`, `observe`, `tooltips` and `icons` work as they do for images, and `zoom` as in [Zoom](#zoom). It returns `{ dialog, refresh(), open(el), close(), destroy() }`. `enhanceImages()` is `enhanceLightbox()` with image settings: its `copy` asks for the widest `srcset` candidate and its `size` is the image's natural size. When two calls match the same element, the first one to wrap it keeps it.
 
 `copyWithUniqueIds(el)`, the default `copy`, is exported for a hook that changes the copy afterwards.
 
@@ -350,6 +353,43 @@ The source opens 1.5rem below the diagram; `--mermaid-lightbox-source-gap` chang
 The copy in the dialog keeps the colours Mermaid drew it with. If your theme toggle redraws diagrams, pass its event in `closeOn`.
 
 `zoom.css` uses the same properties, so the three `--mermaid-lightbox-control-*` ones restyle the zoom pill along with the other buttons.
+
+### Your own icons
+
+To change the shape of an icon, set its property to an image:
+
+| Property                           | Icon of                        |
+| ---------------------------------- | ------------------------------ |
+| `--mermaid-lightbox-icon-enlarge`  | The Enlarge buttons            |
+| `--mermaid-lightbox-icon-source`   | The source buttons             |
+| `--mermaid-lightbox-icon-close`    | The dialog's close button      |
+| `--mermaid-lightbox-icon-zoom-in`  | The zoom in button             |
+| `--mermaid-lightbox-icon-zoom-out` | The zoom out button            |
+| `--mermaid-lightbox-icon-fit`      | The fit button                 |
+| `--mermaid-lightbox-icon-size`     | Width and height of every icon |
+
+```css
+:root {
+  --mermaid-lightbox-icon-close: url("https://example.com/icons/close.svg");
+}
+```
+
+The image is a mask: only its shape shows, in the colour of the other icons. Use a full address or a `data:` URL, as a relative one is looked up from the library's stylesheet, not yours. An image from another site must allow it with CORS headers.
+
+For an icon with colours of its own, or one you have as markup, pass SVG to the `icons` option:
+
+```js
+enhanceMermaid({
+  icons: {
+    close: '<svg viewBox="0 0 24 24" stroke="currentColor"><path d="M5 5l14 14M19 5L5 19" /></svg>',
+  },
+  zoom: zoom({ icons: { fit: fitSvg } }),
+});
+```
+
+`enhanceMermaid()` takes `enlarge`, `source` and `close`, `enhanceImages()` and `enhanceLightbox()` take `enlarge` and `close`, and `zoom()` takes `zoomIn`, `zoomOut` and `fit`. An icon that is missing or an empty string stays the library's. The SVG needs a `viewBox` to scale to the icon's size, and `currentColor` in it is the colour of the other icons.
+
+**The markup goes into the page as it is, so it must be markup you trust, never user input.** Assistive technology skips it: the buttons keep their names, from `text`. A button that [came with the page](#markup-you-already-have) keeps the contents you gave it.
 
 Two Mermaid settings that make enlarged flowcharts read better, as suggestions:
 
