@@ -135,16 +135,27 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* Every property a page's own rule for `button` is likely to set. The padding
+   makes it large enough for a finger. */
 .mermaid-lightbox-source-copy {
+  flex: none;
+  box-sizing: border-box;
+  width: auto;
+  height: auto;
   margin: 0;
   margin-inline-start: auto;
-  padding: 0.25rem 0.625rem;
+  padding: 0.5rem 0.75rem;
   border: 1px solid color-mix(in oklab, currentColor 25%, transparent);
   border-radius: var(--mermaid-lightbox-control-radius, 999px);
   background: transparent;
   color: inherit;
+  box-shadow: none;
   font: inherit;
+  line-height: 1.25;
   cursor: pointer;
+}
+.mermaid-lightbox-source-beside .mermaid-lightbox-source-copy {
+  padding: 0.25rem 0.625rem;
 }
 .mermaid-lightbox-source-copy:hover {
   background: color-mix(in oklab, currentColor 10%, transparent);

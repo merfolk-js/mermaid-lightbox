@@ -169,6 +169,95 @@ test('on a phone the source covers the content and the zoom buttons', async ({ p
   await expect(page.locator(PILL)).toBeVisible();
 });
 
+test('zoom does nothing to a diagram that the source covers', async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await openEnlarged(page, { zoom: true, source: WIDE_FLOWCHART });
+  const state = async () => ({
+    content: await copyBox(page),
+    scroll: await page.locator(INNER).evaluate((el) => [el.scrollLeft, el.scrollTop]),
+  });
+  const pinch = async (selector: string) => {
+    await page.locator(selector).hover();
+    await page.keyboard.down('Control');
+    await page.mouse.wheel(0, -100);
+    await page.keyboard.up('Control');
+  };
+  // Away from where it opens, so that a scroll would show too.
+  await page.locator(INNER).evaluate((el) => (el.scrollLeft = 60));
+  const before = await state();
+  expect(before.scroll).toEqual([60, 0]);
+
+  await toggle(page).click();
+  await expect(panel(page)).toBeVisible();
+  for (const focused of [toggle(page), page.locator(CLOSE), copyButton(page)]) {
+    await focused.focus();
+    for (const key of ['+', '+', 'ArrowRight']) await page.keyboard.press(key);
+  }
+  await pinch(`${PANEL} > pre`);
+  await pinch(CLOSE);
+  // Enter still presses the focused button.
+  await toggle(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(panel(page)).toBeHidden();
+  expect(await state()).toEqual(before);
+
+  // With the source hidden, the same input zooms, so it would have before.
+  await page.keyboard.press('+');
+  await expect
+    .poll(async () => (await copyBox(page)).width / before.content.width)
+    .toBeCloseTo(1.25, 2);
+  await pinch(INNER);
+  await expect
+    .poll(async () => (await copyBox(page)).width / before.content.width)
+    .toBeGreaterThan(1.3);
+});
+
+test('a plain wheel scrolls source that covers the diagram', async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  const comments = Array.from({ length: 80 }, (_, i) => `%% Line ${i}`).join('\n  ');
+  await openEnlarged(page, { zoom: true, source: `${FLOWCHART}\n  ${comments}` });
+  await toggle(page).click();
+  const pre = page.locator(`${PANEL} > pre`);
+  await pre.hover();
+  await page.mouse.wheel(0, 200);
+  await expect.poll(() => pre.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+});
+
+test("shows the text of the page's own source block when Mermaid ran first", async ({ page }) => {
+  await addDiagrams(
+    page,
+    [FLOWCHART],
+    '<pre class="mermaid"></pre><div class="mermaid-source" hidden><button>Copy</button><pre></pre></div>',
+  );
+  await page.locator('.mermaid-source > pre').evaluate((pre, text) => {
+    pre.innerHTML = '<b></b>';
+    pre.firstChild!.textContent = text;
+  }, FLOWCHART);
+  await enhanceWithSource(page);
+  await expect(page.locator('.mermaid-source-toggle')).toBeVisible();
+  await page.locator('.mermaid-enlarge').click();
+  await toggle(page).click();
+  await expect(code(page)).toHaveText(FLOWCHART, { useInnerText: true });
+});
+
+test("Copy keeps its shape under a page's rule for every button", async ({ page }) => {
+  const measure = async () => {
+    const { width, height } = await box(page, '.mermaid-lightbox-source-copy');
+    return { width, height };
+  };
+  await page.setViewportSize(PHONE);
+  await openEnlarged(page);
+  await toggle(page).click();
+  const before = await measure();
+  expect(before.height).toBeGreaterThanOrEqual(32);
+  await page.addStyleTag({
+    content:
+      'button { width: 100%; height: 5rem; margin: 1rem; padding: 2rem; box-sizing: content-box; line-height: 3; box-shadow: 0 0 9px red; }',
+  });
+  expect(await measure()).toEqual(before);
+  await expect(copyButton(page)).toHaveCSS('box-shadow', 'none');
+});
+
 test('a resize while it is open changes the layout at 56rem', async ({ page }) => {
   await openEnlarged(page, { zoom: true });
   await toggle(page).click();
@@ -231,8 +320,18 @@ test('Copy puts the source on the clipboard', async ({ page, context, browserNam
   await openEnlarged(page);
   await toggle(page).click();
   await copyButton(page).click();
-  await expect(copyButton(page)).toHaveText('Copied');
-  await expect(status(page)).toHaveText('Copied');
+  // Together, as both say it for only a moment.
+  await expect
+    .poll(() =>
+      page
+        .locator(PANEL)
+        .evaluate((el) =>
+          ['copy', 'status'].map(
+            (part) => el.querySelector(`.mermaid-lightbox-source-${part}`)!.textContent,
+          ),
+        ),
+    )
+    .toEqual(['Copied', 'Copied']);
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(FLOWCHART);
   await expect(copyButton(page)).toHaveText('Copy');
 });

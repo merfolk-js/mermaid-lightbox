@@ -69,8 +69,8 @@ describe('sourcePanel: the button and panel', () => {
     expect($('.mermaid-lightbox-panel').innerHTML).toBe(
       `<button class="mermaid-lightbox-source-toggle mermaid-lightbox-tip" type="button" aria-controls="${id}" aria-expanded="false" aria-label="Show source" hidden=""></button>` +
         '<button type="button" class="mermaid-lightbox-close mermaid-lightbox-tip" aria-label="Close enlarged diagram" autofocus=""></button>' +
-        `<section class="mermaid-lightbox-source-panel" id="${id}" aria-label="Mermaid source" hidden="">` +
-        '<div class="mermaid-lightbox-source-header"><span>Mermaid source</span>' +
+        `<section class="mermaid-lightbox-source-panel" id="${id}" aria-labelledby="${id}-label" hidden="">` +
+        `<div class="mermaid-lightbox-source-header"><span id="${id}-label">Mermaid source</span>` +
         '<span class="mermaid-lightbox-source-status" aria-live="polite"></span>' +
         '<button class="mermaid-lightbox-source-copy" type="button">Copy</button></div>' +
         '<pre tabindex="0"><code></code></pre></section>' +
@@ -156,9 +156,10 @@ describe('sourcePanel: the button and panel', () => {
     expect(section().hidden).toBe(false);
   });
 
-  it('keeps keys pressed in it from the add-ons on the dialog', () => {
+  it('beside the content, keeps only the keys pressed in it from the add-ons', () => {
     setup(undefined, {}, { zoom: zoom() });
     open();
+    setPanelWidth(896);
     toggle().click();
     const width = () => $<SVGSVGElement>('.mermaid-lightbox-inner svg').style.width;
     const before = width();
@@ -170,6 +171,37 @@ describe('sourcePanel: the button and panel', () => {
     expect(press($('pre'))).toBe(true);
     expect(width()).toBe(before);
     expect(press(toggle())).toBe(false);
+  });
+
+  it('over the content, keeps every key and zoom gesture from the add-ons', () => {
+    setup();
+    open();
+    const heard = vi.fn();
+    const types = ['keydown', 'wheel', 'gesturestart', 'gesturechange', 'gestureend'];
+    for (const type of types) handle.dialog.addEventListener(type, heard);
+    const send = (type: string, init: object = {}) => {
+      heard.mockClear();
+      let prevented = false;
+      // The dialog itself is the backdrop.
+      for (const target of [toggle(), $('pre'), handle.dialog]) {
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        target.dispatchEvent(Object.assign(event, init));
+        prevented ||= event.defaultPrevented;
+      }
+      expect(prevented, type).toBe(false);
+      return heard.mock.calls.length;
+    };
+    const zooming = types.map((type) => [type, { ctrlKey: true }] as const);
+    for (const [type, init] of zooming) expect(send(type, init), type).toBe(3);
+
+    toggle().click();
+    expect(isBeside()).toBe(false);
+    for (const [type, init] of zooming) expect(send(type, init), type).toBe(0);
+    expect(send('wheel', { metaKey: true })).toBe(0);
+    expect(send('wheel')).toBe(3);
+
+    toggle().click();
+    for (const [type, init] of zooming) expect(send(type, init), type).toBe(3);
   });
 
   it('closes on a click of the backdrop, but not one that ends a selection of the source', () => {
@@ -187,14 +219,29 @@ describe('sourcePanel: the button and panel', () => {
   });
 
   it('is taken away by destroy(), along with the timer', async () => {
+    vi.useFakeTimers();
     stubClipboard(() => Promise.resolve());
     setup();
     open();
     toggle().click();
+    const button = copyButton();
+    const said = status();
+    button.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(button.textContent).toBe('Copied');
+
     const disconnect = vi.spyOn(ResizeObserver.prototype, 'disconnect');
     handle.destroy();
     expect(document.querySelector('[class*="mermaid-lightbox"]')).toBeNull();
-    await vi.waitFor(() => expect(disconnect).toHaveBeenCalled());
+    // The dialog's `close` event, which can come late, ends the rest.
+    await vi.advanceTimersByTimeAsync(0);
+    expect(disconnect).toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+    const write = vi.spyOn(button, 'textContent', 'set');
+    const say = vi.spyOn(said, 'textContent', 'set');
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(write).not.toHaveBeenCalled();
+    expect(say).not.toHaveBeenCalled();
   });
 });
 
@@ -320,8 +367,9 @@ describe('sourcePanel: options', () => {
     });
     open();
     expect(toggle().getAttribute('aria-label')).toBe('Voir la source');
-    expect(section().getAttribute('aria-label')).toBe('Source Mermaid');
-    expect(section().querySelector('span')!.textContent).toBe('Source Mermaid');
+    const label = document.getElementById(section().getAttribute('aria-labelledby')!)!;
+    expect(section().contains(label)).toBe(true);
+    expect(label.textContent).toBe('Source Mermaid');
     toggle().click();
     expect(toggle().getAttribute('aria-label')).toBe('Hide source');
     expect(copyButton().textContent).toBe('Copier');

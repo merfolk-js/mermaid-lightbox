@@ -5,7 +5,7 @@ export interface SourcePanelText {
   show: string;
   /** Name of the button while the source shows. */
   hide: string;
-  /** Heading and accessible name of the panel. */
+  /** Heading of the panel, which also names it. */
   label: string;
   copy: string;
   /** What the copy button says for a moment after it has copied, and a screen reader hears. */
@@ -103,11 +103,12 @@ export function sourcePanel(options: SourcePanelOptions = {}): LightboxPanel {
 
     const section = create('section', PANEL_CLASS);
     section.id = `${PANEL_CLASS}-${++count}`;
-    section.setAttribute('aria-label', text.label);
     toggle.setAttribute('aria-controls', section.id);
     const header = create('div', 'mermaid-lightbox-source-header');
     const label = create('span', '');
+    label.id = `${section.id}-label`;
     label.textContent = text.label;
+    section.setAttribute('aria-labelledby', label.id);
     const status = create('span', 'mermaid-lightbox-source-status');
     status.setAttribute('aria-live', 'polite');
     const copyButton = createButton('mermaid-lightbox-source-copy');
@@ -194,8 +195,21 @@ export function sourcePanel(options: SourcePanelOptions = {}): LightboxPanel {
       refitIfMoved();
     });
     copyButton.addEventListener('click', () => void copy());
-    // Another add-on's keys, such as the arrows, would act on the content.
-    section.addEventListener('keydown', (event) => event.stopPropagation());
+    // Another add-on's keys and zoom gestures would act on the content: keys pressed in
+    // the source, and all of them while it covers the content. In the capture phase, as
+    // the add-on listens on the dialog too. What the browser does with them still happens:
+    // Escape closes, Tab moves, Enter presses. A plain wheel is let through to the page.
+    const keepFromContent = (event: Event) => {
+      const { type, target, ctrlKey, metaKey } = event as WheelEvent;
+      if (section.hidden || (type === 'wheel' && !ctrlKey && !metaKey)) return;
+      const covers = !dialog.classList.contains(BESIDE_CLASS);
+      if (covers || (type === 'keydown' && section.contains(target as Node))) {
+        event.stopPropagation();
+      }
+    };
+    for (const type of ['keydown', 'wheel', 'gesturestart', 'gesturechange', 'gestureend']) {
+      dialog.addEventListener(type, keepFromContent, { capture: true, passive: true });
+    }
 
     // Selecting the source can end over the backdrop, where a click closes the dialog.
     let pressedHere = false;

@@ -10,9 +10,9 @@ const BUDGETS = {
   'zoom.js': 4400,
   'zoom.iife.js': 3950,
   'zoom.css': 2450,
-  'source.js': 1500,
-  'source.iife.js': 1400,
-  'source.css': 1950,
+  'source.js': 1650,
+  'source.iife.js': 1550,
+  'source.css': 2100,
 };
 
 /** The add-ons are opt-in, so a page that doesn't ask for one must not download any of it. */
