@@ -379,15 +379,19 @@ The image is a mask: only its shape shows, in the colour of the other icons. Use
 For an icon with colours of its own, or one you have as markup, pass SVG to the `icons` option:
 
 ```js
+import { enhanceMermaid } from "@merfolk-js/mermaid-lightbox";
+import { zoom } from "@merfolk-js/mermaid-lightbox/zoom";
+
+const icon = (path) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="${path}" /></svg>`;
+
 enhanceMermaid({
-  icons: {
-    close: '<svg viewBox="0 0 24 24" stroke="currentColor"><path d="M5 5l14 14M19 5L5 19" /></svg>',
-  },
-  zoom: zoom({ icons: { fit: fitSvg } }),
+  icons: { close: icon("M5 5l14 14M19 5L5 19") },
+  zoom: zoom({ icons: { fit: icon("M4 9V4h5M20 15v5h-5") } }),
 });
 ```
 
-`enhanceMermaid()` takes `enlarge`, `source` and `close`, `enhanceImages()` and `enhanceLightbox()` take `enlarge` and `close`, and `zoom()` takes `zoomIn`, `zoomOut` and `fit`. An icon that is missing or an empty string stays the library's. The SVG needs a `viewBox` to scale to the icon's size, and `currentColor` in it is the colour of the other icons.
+`enhanceMermaid()` takes `enlarge`, `source` and `close`, `enhanceImages()` and `enhanceLightbox()` take `enlarge` and `close`, and `zoom()` takes `zoomIn`, `zoomOut` and `fit`. An icon that is missing or an empty string stays the library's. The SVG needs a `viewBox` to scale to the icon's size, and `currentColor` in it is the colour of the other icons. The same markup goes into every button of its kind, so leave out `id`s, or use ones that no other icon has.
 
 **The markup goes into the page as it is, so it must be markup you trust, never user input.** Assistive technology skips it: the buttons keep their names, from `text`. A button that [came with the page](#markup-you-already-have) keeps the contents you gave it.
 
