@@ -1,5 +1,8 @@
 # mermaid-lightbox
 
+> [!IMPORTANT]
+> **This package has moved.** It is now developed in [merfolk-js/mermaid-kit](https://github.com/merfolk-js/mermaid-kit/tree/main/packages/mermaid-lightbox), in `packages/mermaid-lightbox/`, and is still published to npm as `@merfolk-js/mermaid-lightbox`. Open [issues](https://github.com/merfolk-js/mermaid-kit/issues) and pull requests there. This repository is no longer developed and is planned for archival; it keeps the history up to 0.10.1.
+
 An Enlarge button and a modal dialog for [Mermaid](https://mermaid.js.org/) diagrams. It works on any page that Mermaid draws SVGs into, whatever built the page.
 
 - **No duplicate IDs.** Mermaid scopes each diagram's CSS and arrowheads to IDs, so a plain copy of the SVG breaks the page's ID uniqueness. The enlarged copy gets its own IDs, and every reference to them is rewritten.
