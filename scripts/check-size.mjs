@@ -6,13 +6,13 @@ import { gzipSync } from 'node:zlib';
 const BUDGETS = {
   'mermaid-lightbox.js': 6000,
   'mermaid-lightbox.iife.js': 5500,
-  'style.css': 2750,
+  'style.css': 3800,
   'zoom.js': 4400,
   'zoom.iife.js': 3950,
-  'zoom.css': 3000,
+  'zoom.css': 2450,
 };
 
-/** Zoom is opt-in, so a page that doesn't ask for it must not download any of it, tooltips included. */
+/** Zoom is opt-in, so a page that doesn't ask for it must not download any of it. */
 const CORE_FILES = ['mermaid-lightbox.js', 'mermaid-lightbox.iife.js', 'style.css'];
 
 let failed = false;
@@ -25,10 +25,9 @@ for (const [file, budget] of Object.entries(BUDGETS)) {
     `${ok ? 'ok  ' : 'FAIL'} ${file}: ${source.length} B, ${gzipped} B gzipped (budget ${budget} B)`,
   );
   if (!CORE_FILES.includes(file)) continue;
-  for (const name of ['mermaid-lightbox-zoom', 'mermaid-lightbox-tip']) {
-    if (!source.includes(name)) continue;
+  if (source.includes('mermaid-lightbox-zoom')) {
     failed = true;
-    console.log(`FAIL ${file}: contains ${name}`);
+    console.log(`FAIL ${file}: contains mermaid-lightbox-zoom`);
   }
 }
 if (failed) process.exit(1);

@@ -619,8 +619,8 @@ test.describe('zoom', () => {
     await enhance(page);
     await page.locator('.mermaid-enlarge').click();
     // The window, less the padding of the dialog (48) and the panel (24), the
-    // close button (36) and the gap under it (4).
-    expect((await copyBox(page)).height).toBeCloseTo(608, 0);
+    // close button (40) and the gap under it (4).
+    expect((await copyBox(page)).height).toBeCloseTo(604, 0);
     await expect(inner(page)).toHaveCSS('padding-bottom', '0px');
   });
 
