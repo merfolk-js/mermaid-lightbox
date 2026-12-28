@@ -1,7 +1,7 @@
 # mermaid-lightbox
 
 > [!IMPORTANT]
-> **This package has moved.** It is now developed in [merfolk-js/mermaid-kit](https://github.com/merfolk-js/mermaid-kit/tree/main/packages/mermaid-lightbox), in `packages/mermaid-lightbox/`, and is still published to npm as `@merfolk-js/mermaid-lightbox`. Open [issues](https://github.com/merfolk-js/mermaid-kit/issues) and pull requests there. This repository is no longer developed and is planned for archival; it keeps the history up to 0.10.1.
+> **0.11.0 is the last version of this package.** It keeps working, with both add-ons, but gets no more releases. The lightbox is now part of [mermaid-kit](https://github.com/merfolk-js/mermaid-kit): [`@merfolk-js/mermaid-kit`](https://github.com/merfolk-js/mermaid-kit/tree/main/packages/mermaid-kit) exports `enhanceMermaid()`, `enhanceImages()` and `enhanceLightbox()` from `/lightbox`, without the zoom and source panel add-ons. Open [issues](https://github.com/merfolk-js/mermaid-kit/issues) and pull requests there.
 
 An Enlarge button and a modal dialog for [Mermaid](https://mermaid.js.org/) diagrams. It works on any page that Mermaid draws SVGs into, whatever built the page.
 
@@ -12,14 +12,14 @@ An Enlarge button and a modal dialog for [Mermaid](https://mermaid.js.org/) diag
 - **Images and anything else, if you want them.** `enhanceImages()` gives photos and screenshots the same button and dialog, and `enhanceLightbox()` does it for any element you select, such as wide tables. Both are off unless you call them.
 - **Zoom, if you want it.** `zoom()` adds pinch, drag, double-click and three buttons to the enlarged view. A page that doesn't import it downloads none of it. See [Zoom](#zoom).
 - **The source in the enlarged view, if you want it.** `sourcePanel()` shows it beside the diagram, with a Copy button. It is an add-on like zoom. See [Source in the enlarged view](#source-in-the-enlarged-view).
-- **Small.** About 5.6 KB of JavaScript and 4.4 KB of CSS, gzipped, with everything but the two add-ons; a bundler drops `enhanceImages()` and `enhanceLightbox()` if you don’t import them. Zoom adds about 3.8 KB of JavaScript and 2.4 KB of CSS, and the source panel 1.4 KB and 1.9 KB. No dependencies.
+- **Small.** About 5.6 KB of JavaScript and 3.6 KB of CSS, gzipped, with everything but the two add-ons; a bundler drops `enhanceImages()` and `enhanceLightbox()` if you don’t import them. Zoom adds about 3.8 KB of JavaScript and 2.4 KB of CSS, and the source panel 1.4 KB and 1.9 KB. No dependencies.
 
 **[Try the demo](https://merfolk-mermaid-lightbox.jasonworden.com/)** or read [the post that introduces it](https://jasonworden.com/blog/introducing-mermaid-lightbox/).
 
 [![npm](https://img.shields.io/npm/v/@merfolk-js/mermaid-lightbox)](https://www.npmjs.com/package/@merfolk-js/mermaid-lightbox)
 [![ci](https://github.com/merfolk-js/mermaid-lightbox/actions/workflows/ci.yml/badge.svg)](https://github.com/merfolk-js/mermaid-lightbox/actions/workflows/ci.yml)
 
-> **Status:** 0.x. The API may still change before 1.0.
+> **Status:** final. 0.11.0 is the last version.
 
 ## Install
 
@@ -57,23 +57,23 @@ Call `enhanceMermaid()` once, before or after Mermaid runs. It watches the page,
 
 ## Options
 
-| Option               | Default      | What it does                                                                                                                                                                                                                |
-| -------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `selector`           | `'.mermaid'` | Selects the elements Mermaid draws diagrams into.                                                                                                                                                                           |
-| `root`               | `document`   | Where to look for diagrams.                                                                                                                                                                                                 |
-| `placement`          | `'wrap'`     | `'wrap'` puts the diagram and its button in a new `.mermaid-figure`. `'inside'` adds the button to the diagram's own element.                                                                                               |
-| `closeOn`            | `[]`         | Names of events on `document` that close the dialog, such as your theme toggle's event.                                                                                                                                     |
-| `openOnDiagramClick` | `true`       | Clicking the diagram opens the dialog too, except on a link inside it.                                                                                                                                                      |
-| `observe`            | `true`       | Watch the page with a `MutationObserver`. With `false`, call `refresh()` yourself.                                                                                                                                          |
-| `minScale`           | `0.75`       | Smallest scale a diagram is shown at. Below it the diagram scrolls.                                                                                                                                                         |
-| `maxScale`           | `2`          | Largest scale a diagram is shown at.                                                                                                                                                                                        |
-| `source`             | `true`       | Give each diagram a button that shows its Mermaid source. See [Source](#source).                                                                                                                                            |
-| `labels`             | `{}`         | Extra diagram names, keyed by the SVG's `aria-roledescription`.                                                                                                                                                             |
-| `text`               | English      | `enlarge(label)`, `enlarged(label)`, `close` and `source(label)`: the accessible names, for translation.                                                                                                                    |
-| `tooltips`           | `true`       | Show the names of the Enlarge, source and close buttons in small chips on hover and keyboard focus. `false` uses the browser's own tooltips, from `title`. The add-ons have their own option, such as `zoom({ tooltips })`. |
-| `icons`              | none         | SVG markup for the `enlarge`, `source` and `close` icons, in place of the library's. See [Your own icons](#your-own-icons).                                                                                                 |
-| `zoom`               | off          | `zoom()` from the `/zoom` entry, to zoom in the dialog. See [Zoom](#zoom).                                                                                                                                                  |
-| `sourcePanel`        | off          | `sourcePanel()` from the `/source` entry, to show the source in the dialog. See [Source in the enlarged view](#source-in-the-enlarged-view).                                                                                |
+| Option               | Default      | What it does                                                                                                                                                                                                                                                                            |
+| -------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `selector`           | `'.mermaid'` | Selects the elements Mermaid draws diagrams into.                                                                                                                                                                                                                                       |
+| `root`               | `document`   | Where to look for diagrams.                                                                                                                                                                                                                                                             |
+| `placement`          | `'wrap'`     | `'wrap'` puts the diagram and its button in a new `.mermaid-figure`. `'inside'` adds the button to the diagram's own element.                                                                                                                                                           |
+| `closeOn`            | `[]`         | Names of events on `document` that close the dialog, such as your theme toggle's event.                                                                                                                                                                                                 |
+| `openOnDiagramClick` | `true`       | Clicking the diagram opens the dialog too, except on a link inside it.                                                                                                                                                                                                                  |
+| `observe`            | `true`       | Watch the page with a `MutationObserver`. With `false`, call `refresh()` yourself.                                                                                                                                                                                                      |
+| `minScale`           | `0.75`       | Smallest scale a diagram is shown at. Below it the diagram scrolls.                                                                                                                                                                                                                     |
+| `maxScale`           | `2`          | Largest scale a diagram is shown at.                                                                                                                                                                                                                                                    |
+| `source`             | `true`       | Give each diagram a button that shows its Mermaid source. See [Source](#source).                                                                                                                                                                                                        |
+| `labels`             | `{}`         | Extra diagram names, keyed by the SVG's `aria-roledescription`.                                                                                                                                                                                                                         |
+| `text`               | English      | `enlarge(label)`, `enlarged(label)`, `close` and `source(label)`: the accessible names, for translation.                                                                                                                                                                                |
+| `tooltips`           | `true`       | Show the names of the Enlarge, source and close buttons in the browser's own tooltips, from `title`. Set `false` if the page shows tooltips of its own: the buttons then have no `title`, and keep their `aria-label`. The add-ons have their own option, such as `zoom({ tooltips })`. |
+| `icons`              | none         | SVG markup for the `enlarge`, `source` and `close` icons, in place of the library's. See [Your own icons](#your-own-icons).                                                                                                                                                             |
+| `zoom`               | off          | `zoom()` from the `/zoom` entry, to zoom in the dialog. See [Zoom](#zoom).                                                                                                                                                                                                              |
+| `sourcePanel`        | off          | `sourcePanel()` from the `/source` entry, to show the source in the dialog. See [Source in the enlarged view](#source-in-the-enlarged-view).                                                                                                                                            |
 
 `enhanceMermaid()` returns `{ dialog, refresh(), open(diagram), close(), destroy() }`. `destroy()` removes everything the call added. When two calls find the same diagram, the first to give it a button keeps it, until that call is destroyed.
 
@@ -134,12 +134,12 @@ There are no instructions on screen. Edges with more beyond them fade out, excep
 
 `zoom()` takes four options:
 
-| Option     | Default | What it does                                                                                                                                                                                         |
-| ---------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `max`      | `4`     | The largest scale you can zoom to, as a multiple of the natural size. Never less than the opening scale.                                                                                             |
-| `tooltips` | `true`  | Show each button's name above it on hover and keyboard focus. `false` uses the browser's own tooltip, from `title`. The other buttons follow the `tooltips` option of the call you pass `zoom()` to. |
-| `icons`    | none    | SVG markup for the `zoomIn`, `zoomOut` and `fit` icons, in place of the library's. See [Your own icons](#your-own-icons).                                                                            |
-| `text`     | English | The names, for translation, below.                                                                                                                                                                   |
+| Option     | Default | What it does                                                                                                                                                                     |
+| ---------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `max`      | `4`     | The largest scale you can zoom to, as a multiple of the natural size. Never less than the opening scale.                                                                         |
+| `tooltips` | `true`  | Show each button's name in the browser's own tooltip, from `title`. `false` leaves `title` off. The other buttons follow the `tooltips` option of the call you pass `zoom()` to. |
+| `icons`    | none    | SVG markup for the `zoomIn`, `zoomOut` and `fit` icons, in place of the library's. See [Your own icons](#your-own-icons).                                                        |
+| `text`     | English | The names, for translation, below.                                                                                                                                               |
 
 | `text` key | Default                         | Names                                                                               |
 | ---------- | ------------------------------- | ----------------------------------------------------------------------------------- |
@@ -190,11 +190,11 @@ The source is the same text as the [source button](#source) on the page shows, f
 
 `sourcePanel()` takes three options:
 
-| Option     | Default | What it does                                                                                                              |
-| ---------- | ------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `tooltips` | `true`  | Show the button's name in a small chip on hover and keyboard focus. `false` uses the browser's own tooltip, from `title`. |
-| `icons`    | none    | SVG markup for the `source` icon, in place of the library's. See [Your own icons](#your-own-icons).                       |
-| `text`     | English | The names and messages, for translation, below.                                                                           |
+| Option     | Default | What it does                                                                                        |
+| ---------- | ------- | --------------------------------------------------------------------------------------------------- |
+| `tooltips` | `true`  | Show the button's name in the browser's own tooltip, from `title`. `false` leaves `title` off.      |
+| `icons`    | none    | SVG markup for the `source` icon, in place of the library's. See [Your own icons](#your-own-icons). |
+| `text`     | English | The names and messages, for translation, below.                                                     |
 
 | `text` key | Default                                | What it is                                                                            |
 | ---------- | -------------------------------------- | ------------------------------------------------------------------------------------- |
@@ -285,19 +285,19 @@ The nearest attribute wins, so `data-mermaid-lightbox="on"` turns an image back 
 
 Each image, or the `<picture>` around it, goes in a new `<span class="mermaid-lightbox-image">`. The wrapper is a block as wide as the image; style it to centre an image or add space around it.
 
-| Option             | Default    | What it does                                                                                                                                                                                                                 |
-| ------------------ | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `selector`         | `'img'`    | Selects the images to enlarge.                                                                                                                                                                                               |
-| `root`             | `document` | Where to look for images.                                                                                                                                                                                                    |
-| `closeOn`          | `[]`       | Names of events on `document` that close the dialog.                                                                                                                                                                         |
-| `openOnImageClick` | `true`     | Clicking the image opens the dialog too.                                                                                                                                                                                     |
-| `observe`          | `true`     | Watch for images added later. With `false`, call `refresh()` yourself.                                                                                                                                                       |
-| `minScale`         | `0`        | Smallest scale an image is shown at. Below it the image scrolls; `0` always fits it.                                                                                                                                         |
-| `maxScale`         | `1`        | Largest scale an image is shown at. Above 1 it would blur.                                                                                                                                                                   |
-| `text`             | English    | `enlarge(alt)`, `enlarged(alt)` and `close`: the accessible names, for translation.                                                                                                                                          |
-| `tooltips`         | `true`     | Show the close button's name in a small chip. `false` uses `title`. An image's Enlarge button always uses `title`, as a chip could reach out of a small image. The zoom buttons have their own option, `zoom({ tooltips })`. |
-| `icons`            | none       | SVG markup for the `enlarge` and `close` icons, in place of the library's. See [Your own icons](#your-own-icons).                                                                                                            |
-| `zoom`             | off        | `zoom()` from the `/zoom` entry, to zoom in the dialog. See [Zoom](#zoom).                                                                                                                                                   |
+| Option             | Default    | What it does                                                                                                                                                                           |
+| ------------------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `selector`         | `'img'`    | Selects the images to enlarge.                                                                                                                                                         |
+| `root`             | `document` | Where to look for images.                                                                                                                                                              |
+| `closeOn`          | `[]`       | Names of events on `document` that close the dialog.                                                                                                                                   |
+| `openOnImageClick` | `true`     | Clicking the image opens the dialog too.                                                                                                                                               |
+| `observe`          | `true`     | Watch for images added later. With `false`, call `refresh()` yourself.                                                                                                                 |
+| `minScale`         | `0`        | Smallest scale an image is shown at. Below it the image scrolls; `0` always fits it.                                                                                                   |
+| `maxScale`         | `1`        | Largest scale an image is shown at. Above 1 it would blur.                                                                                                                             |
+| `text`             | English    | `enlarge(alt)`, `enlarged(alt)` and `close`: the accessible names, for translation.                                                                                                    |
+| `tooltips`         | `true`     | Show the names of the Enlarge and close buttons in the browser's own tooltips, from `title`. `false` leaves `title` off. The zoom buttons have their own option, `zoom({ tooltips })`. |
+| `icons`            | none       | SVG markup for the `enlarge` and `close` icons, in place of the library's. See [Your own icons](#your-own-icons).                                                                      |
+| `zoom`             | off        | `zoom()` from the `/zoom` entry, to zoom in the dialog. See [Zoom](#zoom).                                                                                                             |
 
 `enhanceImages()` returns `{ dialog, refresh(), open(img), close(), destroy() }`, like `enhanceMermaid()`.
 
@@ -373,7 +373,7 @@ The Docusaurus plugin also copies the source to the clipboard. That is here too,
 
 ## Styling
 
-On the page, the Enlarge and source buttons are faint icons in the text colour, so they don't draw the eye from the diagram. They get stronger while the pointer is over the diagram, image or element, and start a little stronger on a touch screen. When the pointer or the keyboard reaches one, or while the source shows, it is a round button in a tint of the background colour, 14% of the way to the text colour, with its icon in the text colour: light grey on a light page, dark grey on a dark one. The round buttons in the enlarged view always look like that, the [zoom](#zoom) buttons included. With `placement: 'inside'`, and on images and other elements, the faint icons have a faint background too, as they are over the diagram's own background or the content. Hovering over a button, or reaching it with the keyboard, shows its name in a small chip, except on the Enlarge button of an image or another element, which has a `title`.
+On the page, the Enlarge and source buttons are faint icons in the text colour, so they don't draw the eye from the diagram. They get stronger while the pointer is over the diagram, image or element, and start a little stronger on a touch screen. When the pointer or the keyboard reaches one, or while the source shows, it is a round button in a tint of the background colour, 14% of the way to the text colour, with its icon in the text colour: light grey on a light page, dark grey on a dark one. The round buttons in the enlarged view always look like that, the [zoom](#zoom) buttons included. With `placement: 'inside'`, and on images and other elements, the faint icons have a faint background too, as they are over the diagram's own background or the content. Hovering over a button shows its name in the browser's own tooltip.
 
 Set these custom properties on `:root` or any ancestor. The defaults are system colours, which follow the page's `color-scheme`.
 
@@ -385,9 +385,6 @@ Set these custom properties on `:root` or any ancestor. The defaults are system 
 | `--mermaid-lightbox-control-text`   | Icon colour of the round buttons, on its own. The buttons on the page ignore it at rest       |
 | `--mermaid-lightbox-control-radius` | Corner radius of every button, `999px` by default                                             |
 | `--mermaid-lightbox-rest-opacity`   | Opacity of the buttons on the page at rest, `0.45` by default, or `0.6` on a touch screen     |
-| `--mermaid-lightbox-tip-bg`         | Background of the chips with the buttons' names                                               |
-| `--mermaid-lightbox-tip-text`       | Text colour of the chips                                                                      |
-| `--mermaid-lightbox-tip-gap`        | Space between a button and its chip                                                           |
 | `--mermaid-lightbox-border`         | Border of the source block and panel                                                          |
 | `--mermaid-lightbox-backdrop`       | Colour behind the panel                                                                       |
 | `--mermaid-lightbox-radius`         | Corner radius of the panel                                                                    |
@@ -474,24 +471,24 @@ All three build their internal IDs from the SVG's ID, and the library renames th
 
 Needs Node 26 and pnpm.
 
-| Command             | What it does                                                                                                         |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `pnpm test`         | Unit tests in happy-dom                                                                                              |
-| `pnpm build`        | Builds `dist/`: ES modules, script-tag bundles, types and CSS                                                        |
-| `pnpm test:size`    | Checks the built files against their size budgets                                                                    |
-| `pnpm test:e2e`     | Browser tests against the built files in Chromium, Firefox and WebKit, each with Mermaid 11, 12 and 13               |
-| `pnpm bench`        | Timings in Chromium, written to `bench/results.md`                                                                   |
-| `pnpm demo`         | Serves the demo pages locally ([hosted copy](https://merfolk-mermaid-lightbox.jasonworden.com/), see [demo/](demo/)) |
-| `pnpm lint:mermaid` | Checks the Mermaid diagrams in the Markdown files with [mermaid-lint](https://github.com/jasonworden/mermaid-lint)   |
-| `pnpm verify`       | Formatting, lint, Mermaid lint, spelling, unused code, workflow lint, types, unit tests, build and size budget       |
+| Command             | What it does                                                                                                                                                                                                |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm test`         | Unit tests in happy-dom                                                                                                                                                                                     |
+| `pnpm build`        | Builds `dist/`: ES modules, script-tag bundles, types and CSS                                                                                                                                               |
+| `pnpm test:size`    | Checks the built files against their size budgets                                                                                                                                                           |
+| `pnpm test:e2e`     | Browser tests against the built files in Chromium, Firefox and WebKit, each with Mermaid 11, 12 and 13                                                                                                      |
+| `pnpm bench`        | Timings in Chromium, written to `bench/results.md`                                                                                                                                                          |
+| `pnpm demo`         | Serves the demo pages locally ([hosted copy](https://merfolk-mermaid-lightbox.jasonworden.com/), see [demo/](https://github.com/merfolk-js/mermaid-kit/blob/main/packages/mermaid-lightbox/demo/README.md)) |
+| `pnpm lint:mermaid` | Checks the Mermaid diagrams in the Markdown files with [mermaid-lint](https://github.com/jasonworden/mermaid-lint)                                                                                          |
+| `pnpm verify`       | Lint, Mermaid lint, spelling, unused code, types, unit tests, build and size budget                                                                                                                         |
 
 The browser tests and benchmarks need Playwright's browsers once: `pnpm exec playwright install`. Each browser test project is named for its browser and Mermaid major, so `pnpm test:e2e --project=firefox-mermaid-11` runs one pair and `--project='*-mermaid-12'` one Mermaid version.
 
-`pnpm verify` also needs typos, actionlint and zizmor, which `brew bundle` installs. See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. [AGENTS.md](AGENTS.md) has the project's conventions, including when a pull request bumps the version, and [RELEASING.md](RELEASING.md) how a release is published. Report security problems privately, as [SECURITY.md](SECURITY.md) describes.
+The package lives in the [mermaid-kit repository](https://github.com/merfolk-js/mermaid-kit), in `packages/mermaid-lightbox/`; run these scripts there. `pnpm verify` also needs typos, which `brew bundle` at the repository root installs. See [CONTRIBUTING.md](https://github.com/merfolk-js/mermaid-kit/blob/main/CONTRIBUTING.md) before opening a pull request. [AGENTS.md](https://github.com/merfolk-js/mermaid-kit/blob/main/packages/mermaid-lightbox/AGENTS.md) has this package's conventions, including when a pull request bumps the version. Report security problems privately, as [SECURITY.md](https://github.com/merfolk-js/mermaid-kit/blob/main/SECURITY.md) describes.
 
 ## Maintainer
 
-mermaid-lightbox is part of [merfolk-js](https://github.com/merfolk-js) and is created and maintained by [Jason Worden](https://github.com/jasonworden). Contributions are welcome; [CONTRIBUTING.md](CONTRIBUTING.md) explains how.
+mermaid-lightbox is part of [merfolk-js](https://github.com/merfolk-js) and is created and maintained by [Jason Worden](https://github.com/jasonworden). Contributions are welcome; [CONTRIBUTING.md](https://github.com/merfolk-js/mermaid-kit/blob/main/CONTRIBUTING.md) explains how.
 
 If it saves you time, you can sponsor the work on [GitHub Sponsors](https://github.com/sponsors/jasonworden) or [Ko-fi](https://ko-fi.com/jasonworden).
 
