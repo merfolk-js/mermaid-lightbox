@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-- The package has moved to [merfolk-js/mermaid-kit](https://github.com/merfolk-js/mermaid-kit/tree/main/packages/mermaid-lightbox), where later versions are released. This repository is planned for archival.
+## 0.10.2
+
+- **This is the last version of this package.** The lightbox is now part of [`@merfolk-js/mermaid-kit`](https://github.com/merfolk-js/mermaid-kit), and changes to it are in [mermaid-kit's changelog](https://github.com/merfolk-js/mermaid-kit/blob/main/CHANGELOG.md). This version keeps working. Report issues in mermaid-kit's repository.
+- A diagram source with a very long run of spaces inside it no longer holds up the page while `enhanceMermaid()` reads it. The source shown is the same.
+- The package's homepage and issue links go to mermaid-kit's repository.
 
 ## 0.10.1
 

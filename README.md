@@ -1,7 +1,7 @@
 # mermaid-lightbox
 
 > [!IMPORTANT]
-> **This package has moved.** It is now developed in [merfolk-js/mermaid-kit](https://github.com/merfolk-js/mermaid-kit/tree/main/packages/mermaid-lightbox), in `packages/mermaid-lightbox/`, and is still published to npm as `@merfolk-js/mermaid-lightbox`. Open [issues](https://github.com/merfolk-js/mermaid-kit/issues) and pull requests there. This repository is no longer developed and is planned for archival; it keeps the history up to 0.10.1.
+> **0.10.2 is the last version of this package.** It keeps working, with both add-ons, but gets no more releases. The lightbox is now part of [mermaid-kit](https://github.com/merfolk-js/mermaid-kit): [`@merfolk-js/mermaid-kit`](https://github.com/merfolk-js/mermaid-kit/tree/main/packages/mermaid-kit) exports `enhanceMermaid()`, `enhanceImages()` and `enhanceLightbox()` from `/lightbox`, without the zoom and source panel add-ons. Open [issues](https://github.com/merfolk-js/mermaid-kit/issues) and pull requests there.
 
 An Enlarge button and a modal dialog for [Mermaid](https://mermaid.js.org/) diagrams. It works on any page that Mermaid draws SVGs into, whatever built the page.
 
@@ -19,7 +19,7 @@ An Enlarge button and a modal dialog for [Mermaid](https://mermaid.js.org/) diag
 [![npm](https://img.shields.io/npm/v/@merfolk-js/mermaid-lightbox)](https://www.npmjs.com/package/@merfolk-js/mermaid-lightbox)
 [![ci](https://github.com/merfolk-js/mermaid-lightbox/actions/workflows/ci.yml/badge.svg)](https://github.com/merfolk-js/mermaid-lightbox/actions/workflows/ci.yml)
 
-> **Status:** 0.x. The API may still change before 1.0.
+> **Status:** final. 0.10.2 is the last version.
 
 ## Install
 

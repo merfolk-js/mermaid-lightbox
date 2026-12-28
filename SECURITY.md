@@ -2,11 +2,11 @@
 
 ## Supported versions
 
-Fixes go into the latest release on npm. Upgrade to it to get them.
+0.10.2 is the last version, and gets no fixes. The lightbox in [mermaid-kit](https://github.com/merfolk-js/mermaid-kit) does.
 
 ## Reporting a vulnerability
 
-Report it privately through GitHub: on the repository's **Security** tab, choose **Report a vulnerability**. Please don't open a public issue for it.
+Report it privately through GitHub: on [mermaid-kit's **Security** tab](https://github.com/merfolk-js/mermaid-kit/security), choose **Report a vulnerability**. Please don't open a public issue for it.
 
 Include the version, a page or diagram that shows the problem, and what an attacker could do with it.
 
