@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-0.10.2 is the last version, and gets no fixes. The lightbox in [mermaid-kit](https://github.com/merfolk-js/mermaid-kit) does.
+0.11.0 is the last version, and gets no fixes. The lightbox in [mermaid-kit](https://github.com/merfolk-js/mermaid-kit) does.
 
 ## Reporting a vulnerability
 
