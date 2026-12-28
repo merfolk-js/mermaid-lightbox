@@ -110,7 +110,7 @@
     "mermaid-12": "npm:mermaid@^12.4.1",
     "mermaid-13": "npm:mermaid@^13.0.0",
     "prettier": "^3.9.10",
-    "typescript": "^6.0.3",
+    "typescript": "^7.1.2",
     "typescript-eslint": "^8.72.1",
     "vite": "^8.3.5",
     "vitest": "^4.1.12",
